@@ -135,3 +135,4 @@ Modèle : `paraphrase-multilingual-MiniLM-L12-v2` (Sentence Transformers). Carte
 Données : The Movie Database (TMDB). *Ce produit utilise l'API TMDB mais n'est ni approuvé ni certifié par TMDB.*
 Les résumés du catalogue de secours ont été rédigés pour ce projet.
 # VTSI
+# VTSI
