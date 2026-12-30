@@ -1,0 +1,134 @@
+= Vector Databases =
+
+== Présentation ==
+* '''Sujet''' : Bases de données vectorielles — double démonstration avec [[ClickHouse]] et PostgreSQL + pgvector
+* '''Auteurs''' :
+** Marcus Sabon — Polytech Grenoble, INFO5 — marcus.sabon@etu.univ-grenoble-alpes.fr
+** Emilio Stien — Polytech Grenoble, INFO5 — emilio.stien@etu.univ-grenoble-alpes.fr
+* '''Enseignants''' : [[User:Donsez|Didier Donsez]], Georges-Pierre Bonneau
+* '''UE''' : EAM (HPRJ9R6B) / EAR (HPRJ9R4B) — Veille Technologique et Stratégique, 2026-2027
+* '''Code de la démonstration''' : https://github.com/Emilawah/VTSI- (branche <code>cinevecteur</code>)
+
+== Résumé ==
+Une base de données vectorielle stocke des vecteurs, listes de nombres produites par un modèle d'embedding, et retrouve rapidement ceux qui sont les plus proches d'une requête. Elle permet ainsi de chercher par le sens plutôt que par les mots. Comme la recherche exacte devient trop lente à grande échelle, ces bases utilisent des index approximatifs, surtout HNSW, qui échangent un peu de précision contre beaucoup de vitesse. Nous comparons deux bases existantes qui ont ajouté cette fonction, PostgreSQL avec pgvector et ClickHouse, sur un catalogue de 4 797 films : à cette échelle, pgvector répond plus vite. Nous discutons enfin la place des bases dédiées sur le marché.
+
+'''Mots-clés''' : base de données vectorielle, embedding, recherche sémantique, plus proches voisins, ANN, HNSW, recall, pgvector, ClickHouse, RAG.
+
+== Abstract ==
+A vector database stores vectors, lists of numbers produced by an embedding model, and quickly retrieves those closest to a query. It thus enables search by meaning rather than by keywords. Since exact search becomes too slow at scale, these databases rely on approximate indexes, mainly HNSW, which trade a little accuracy for a large speed-up. We compare two existing databases that added this capability, PostgreSQL with pgvector and ClickHouse, on a catalogue of 4,797 movies: at this scale, pgvector answers faster. Finally, we discuss where dedicated vector databases fit in the market.
+
+'''Keywords''' : vector database, embedding, semantic search, nearest neighbours, ANN, HNSW, recall, pgvector, ClickHouse, RAG.
+
+== Synthèse ==
+
+=== Motivations : chercher par le sens ===
+Les bases de données classiques répondent très bien à des questions d'égalité ou d'ordre : « le titre est-il ''Inception'' ? », « le film est-il sorti après 2000 ? ». Les index B-tree sont faits pour cela, et la recherche plein texte sait retrouver les variantes d'un même mot. Aucune de ces techniques ne sait en revanche répondre à la question « quel film ''ressemble'' à cette description ? ». Si un utilisateur cherche « un homme qui entre dans les rêves des autres pour voler des idées », le résumé d'''Inception'' ne contient ni « rêve » ni « voler » : une requête <code>LIKE</code> échoue.
+
+On attend donc d'une solution qu'elle mesure une ''ressemblance de sens'', qu'elle le fasse en quelques millisecondes sur des millions d'objets, et qu'elle s'intègre aux données existantes (titres, dates, genres) pour pouvoir combiner ressemblance et filtres classiques. C'est le rôle des bases de données vectorielles.
+
+=== Principes : du texte au vecteur ===
+Un '''modèle d'embedding''' est un réseau de neurones (de type Transformer) qui transforme un texte en un vecteur de taille fixe. Il est entraîné sur des millions de paires de phrases : on rapproche les vecteurs des phrases de même sens et on éloigne les autres (apprentissage contrastif). À la fin, chaque dimension ne porte pas de nom lisible ; c'est la '''position''' du vecteur dans l'espace qui encode le sens. Notre démonstration utilise <code>paraphrase-multilingual-MiniLM-L12-v2</code> (Reimers et Gurevych, 2019 et 2020) : 384 dimensions, gratuit, exécutable sur un simple processeur, et '''multilingue'''. Une requête en français retrouve donc des résumés écrits en anglais, ce qu'aucune recherche par mots-clés ne permet.
+
+La proximité entre deux vecteurs se mesure le plus souvent par la '''similarité cosinus''', qui ne regarde que l'angle entre les deux flèches : proche de 1 pour deux textes de même sens, proche de 0 pour deux textes sans rapport. Les bases proposent aussi la distance euclidienne (L2) et le produit scalaire. Une base vectorielle remplit alors trois fonctions : '''stocker''' les vecteurs à côté des autres colonnes, les '''indexer''', et '''chercher''' les ''k'' plus proches voisins d'un vecteur requête.
+
+=== Mise en œuvre : chercher vite ===
+La solution naïve, la '''recherche exacte''', compare la requête à tous les vecteurs puis trie. Elle est toujours juste mais son coût croît avec le nombre de vecteurs N et la dimension d : pour un million de vecteurs de 384 dimensions, environ 384 millions de multiplications par requête. Les index spatiaux classiques (arbres k-d) ne sauvent pas la situation : en grande dimension, les distances entre points deviennent presque toutes égales et ces structures finissent par tout parcourir. C'est la '''malédiction de la dimension''' (Beyer ''et al.'', 1999).
+
+On change donc de question : on accepte de trouver des voisins ''très probablement'' parmi les plus proches, mais vite. C'est la recherche '''approximative''' (ANN, ''Approximate Nearest Neighbor''). Trois familles dominent :
+* '''IVF''' (fichier inversé) : les vecteurs sont regroupés en ''k'' groupes par k-means ; une requête ne fouille que les groupes dont le centre est le plus proche. Le paramètre <code>probes</code> fixe le nombre de groupes fouillés.
+* '''HNSW''' (''Hierarchical Navigable Small World'', Malkov et Yashunin, 2020) : chaque vecteur est relié à ses voisins dans un graphe à plusieurs niveaux. Les niveaux du haut contiennent peu de points reliés de loin, comme des autoroutes ; le niveau 0 contient tout. La recherche part du haut, descend en se rapprochant de la cible et n'examine qu'une petite fraction des vecteurs. Trois réglages : <code>M</code> (voisins par nœud), <code>ef_construction</code> (qualité du graphe) et <code>ef_search</code> (nombre de candidats gardés pendant la recherche, qui règle le compromis vitesse/précision).
+* '''Quantification''' : stocker les nombres sur moins de bits (float16, int8, binaire, ou ''product quantization'', Jégou ''et al.'', 2011) pour réduire la mémoire et accélérer les calculs, au prix d'un peu de précision.
+
+La qualité d'un index se mesure par le '''recall@k''' : la proportion des ''k'' vrais plus proches voisins, donnés par la recherche exacte, que l'index retrouve.
+
+=== Technologies, API et architecture ===
+Il n'existe pas de standard de requête vectorielle. Chaque produit propose son API, mais les bases relationnelles convergent vers une même forme SQL : <code>ORDER BY distance(vecteur, requête) LIMIT k</code>, que l'optimiseur reconnaît pour utiliser l'index.
+* '''PostgreSQL + pgvector''' : une extension open source ajoute un type <code>vector(n)</code>, trois opérateurs (<code>&lt;-&gt;</code> L2, <code>&lt;=&gt;</code> cosinus, <code>&lt;#&gt;</code> produit scalaire négatif) et deux index (HNSW et IVFFlat). La version 0.8 a ajouté les parcours d'index itératifs, utiles quand la recherche est combinée à un filtre.
+* '''ClickHouse''' : base analytique orientée colonnes. Les vecteurs sont de simples <code>Array(Float32)</code>, comparés par des fonctions (<code>cosineDistance</code>, <code>L2Distance</code>). Depuis la version 25.8, un index <code>vector_similarity</code> de type HNSW se déclare dans la table, avec le choix de la quantification.
+
+Dans les deux cas, l'architecture reste celle d'une base classique : les vecteurs sont une colonne de plus, ce qui permet les jointures, les filtres SQL, les sauvegardes et les droits d'accès existants.
+
+=== Marché et acteurs ===
+Le marché s'est développé très vite avec l'IA générative, en particulier le '''RAG''' (''Retrieval-Augmented Generation'', Lewis ''et al.'', 2020) : avant de répondre, un chatbot reçoit les passages des documents internes les plus proches de la question, retrouvés par une base vectorielle. Les autres usages sont la recommandation, la recherche sémantique (support client, documentation) et la détection de doublons ou d'anomalies.
+
+Deux familles d'acteurs coexistent (Pan, Wang et Li, 2024) :
+* les '''bases dédiées''' : Pinecone (service cloud propriétaire), Qdrant, Milvus, Weaviate et Chroma (open source) ;
+* les '''bases existantes''' qui ajoutent la recherche vectorielle : PostgreSQL (pgvector), ClickHouse, Elasticsearch/OpenSearch, MongoDB, Redis…
+La tendance est nette : la recherche vectorielle devient une fonction standard des bases de données, et plus seulement un produit à part.
+
+=== Comparaison : pgvector contre ClickHouse ===
+Nous avons comparé les deux bases sur la même machine (12 cœurs, 16 Go de RAM ; PostgreSQL 17.11 avec pgvector 0.8.7 ; ClickHouse 25.8), avec les mêmes vecteurs et le même index HNSW (M = 16, ef_construction = 64, float32). Chaque mesure est le temps médian de 100 requêtes, mesuré côté client.
+
+{| class="wikitable"
+! Mesure !! pgvector !! ClickHouse
+|-
+| Recherche exacte, 4 797 films || 16,0 ms || 22,3 ms
+|-
+| Index HNSW, 4 797 films (recall@10) || 3,1 ms (0,996) || 12,5 ms (0,995)
+|-
+| Recherche exacte, 50 000 vecteurs || 28,4 ms || 81,4 ms
+|-
+| Index HNSW, 50 000 vecteurs (recall@10) || 0,8 ms (1,00) || 20,0 ms (1,00)
+|-
+| Construction de l'index, 50 000 vecteurs || 9,3 s || 5,6 s
+|-
+| Taille de l'index sur disque || 102 Mo || 82 Mo
+|}
+
+À cette échelle, pgvector est nettement plus rapide par requête. ClickHouse paie un coût fixe : transport HTTP (environ 6 ms), puis préparation d'un plan d'exécution parallèle et lecture de blocs compressés, pensés pour de grosses requêtes analytiques. Le temps côté serveur seul (13,6 ms sur 50 000 vecteurs) le confirme, et il varie à peine quand on augmente <code>ef_search</code>. ClickHouse construit en revanche son index plus vite et le stocke de façon plus compacte. Les deux bases atteignent un recall proche de 1 avec leurs réglages par défaut. Ces mesures restent limitées : un seul PC et des volumes modestes, les points forts de ClickHouse (compression, parallélisme massif) ne s'exprimant qu'à bien plus grande échelle.
+
+=== Points durs et questions ouvertes ===
+* '''La base ne comprend rien''' : la qualité des résultats dépend surtout du modèle d'embedding. Changer de modèle oblige à recalculer tous les vecteurs, car deux modèles produisent des espaces incompatibles.
+* '''Proche ne veut pas dire pertinent''' : les négations (« un film ''sans'' robot ») ou l'ironie piègent souvent les modèles, et il est difficile d'expliquer pourquoi un résultat sort.
+* '''Le piège du filtre''' : combiner « ressemble à » et un <code>WHERE</code> sélectif peut renvoyer moins de ''k'' résultats, voire aucun, car l'index fournit d'abord un nombre limité de candidats que le filtre élimine ensuite. Nous l'avons constaté dans les deux bases ; les remèdes sont le parcours itératif de pgvector (<code>hnsw.iterative_scan</code>) et l'augmentation du nombre de candidats dans ClickHouse (<code>vector_search_postfilter_multiplier</code>).
+* '''Un index peut être ignoré sans prévenir''' : en préparant la démonstration, la préparation automatique des requêtes par la bibliothèque Python psycopg conduisait PostgreSQL à un plan générique qui n'utilisait plus l'index. Il faut toujours vérifier le plan d'exécution avec <code>EXPLAIN</code>.
+* '''Mémoire''' : un index HNSW est construit et chargé en mémoire vive ; il faut le dimensionner avec la machine.
+
+=== Perspectives du domaine ===
+La recherche hybride, qui combine score vectoriel et score par mots-clés, se généralise. La quantification agressive (binaire, int8) et les index sur disque visent des milliards de vecteurs à coût raisonnable. Le filtrage pendant le parcours de l'index progresse dans chaque nouvelle version. Les embeddings multimodaux (texte, image, son dans un même espace) ouvrent la recherche d'images par une phrase. Enfin, la frontière entre bases dédiées et bases généralistes s'estompe, ce qui pose une question stratégique à chaque projet.
+
+=== Conclusion ===
+Pour la plupart des projets, une extension dans la base déjà utilisée suffit : pas de nouvelle infrastructure, données métier au même endroit, filtres SQL et compétences existantes. Une base dédiée se justifie à très grande échelle, pour un trafic important ou pour des fonctions avancées clés en main. Dans tous les cas, le premier choix à faire est celui du modèle d'embedding.
+
+== Démonstration ==
+Tout tourne en local avec Docker Compose, sur un PC de 16 Go, avec des logiciels gratuits.
+* '''Données''' : 4 797 films du jeu « TMDB 5000 Movie Dataset » (Kaggle) — résumé en anglais, réalisateur, trois acteurs principaux et mots-clés — et 50 000 vecteurs synthétiques pour le test de charge.
+* '''Scène 1''' : le modèle d'embedding en direct ; « un chat dort » et « un félin fait la sieste » sont proches sans mot commun.
+* '''Scène 2''' : recherche exacte contre index HNSW dans les deux bases, côte à côte (temps, plan d'exécution, recall, effet de <code>ef_search</code>, piège du filtre).
+* '''Scène 3''' : la salle décrit un film en français ; la requête apparaît sur une carte 2D des films (projection UMAP) avec les résultats et les temps des deux bases.
+
+<pre>
+docker compose up -d --build
+docker compose exec app python scripts/importer_csv.py /data/tmdb_5000_movies.csv
+docker compose exec app python scripts/charger.py
+docker compose exec app python scripts/scene1.py
+docker compose exec app python scripts/scene2.py
+docker compose exec app python scripts/benchmark.py --taille 50000
+</pre>
+Écran de la démonstration : http://localhost:8000/ecran
+
+== Références commentées ==
+* Y. A. Malkov, D. A. Yashunin, « Efficient and Robust Approximate Nearest Neighbor Search Using Hierarchical Navigable Small World Graphs », ''IEEE Transactions on Pattern Analysis and Machine Intelligence'', IEEE, 2020, vol. 42, n° 4, p. 824-836, DOI : 10.1109/TPAMI.2018.2889473.
+** L'article fondateur de HNSW, l'index utilisé par pgvector et ClickHouse. Il explique la structure en niveaux et les paramètres M et ef.
+* J. J. Pan, J. Wang, G. Li, « Survey of vector database management systems », ''The VLDB Journal'', Springer, 2024, vol. 33, p. 1591-1615, DOI : 10.1007/s00778-024-00864-x.
+** État de l'art récent des systèmes de bases vectorielles (index, requêtes, systèmes existants). Notre source pour le panorama du marché.
+* N. Reimers, I. Gurevych, « Sentence-BERT: Sentence Embeddings using Siamese BERT-Networks », ''Proceedings of EMNLP-IJCNLP 2019'', Association for Computational Linguistics, 2019, p. 3982-3992, DOI : 10.18653/v1/D19-1410.
+** Méthode d'entraînement des modèles d'embedding de phrases de la bibliothèque Sentence Transformers.
+* N. Reimers, I. Gurevych, « Making Monolingual Sentence Embeddings Multilingual using Knowledge Distillation », ''Proceedings of EMNLP 2020'', Association for Computational Linguistics, 2020, p. 4512-4525, DOI : 10.18653/v1/2020.emnlp-main.365.
+** Origine du modèle multilingue de notre démonstration ; explique pourquoi une requête en français retrouve des résumés en anglais.
+* P. Lewis ''et al.'', « Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks », ''Advances in Neural Information Processing Systems 33 (NeurIPS 2020)'', 2020, p. 9459-9474.
+** Article qui définit le RAG, principal moteur actuel du marché des bases vectorielles.
+* H. Jégou, M. Douze, C. Schmid, « Product Quantization for Nearest Neighbor Search », ''IEEE Transactions on Pattern Analysis and Machine Intelligence'', IEEE, 2011, vol. 33, n° 1, p. 117-128, DOI : 10.1109/TPAMI.2010.57.
+** Référence sur la quantification des vecteurs pour réduire la mémoire des index.
+* K. Beyer, J. Goldstein, R. Ramakrishnan, U. Shaft, « When Is "Nearest Neighbor" Meaningful? », ''Database Theory — ICDT'99'', Springer, LNCS 1540, 1999, p. 217-235, DOI : 10.1007/3-540-49257-7_15.
+** Démontre la malédiction de la dimension : pourquoi les index classiques échouent en grande dimension.
+* L. McInnes, J. Healy, J. Melville, « UMAP: Uniform Manifold Approximation and Projection for Dimension Reduction », prépublication arXiv:1802.03426, 2018, https://arxiv.org/abs/1802.03426
+** Algorithme utilisé pour dessiner la carte 2D des films de la démonstration.
+* pgvector, « pgvector: Open-source vector similarity search for Postgres », documentation (README), https://github.com/pgvector/pgvector
+** Documentation officielle : type <code>vector</code>, opérateurs, index HNSW et IVFFlat, parcours itératifs.
+* ClickHouse Inc., « Exact and Approximate Vector Search », documentation officielle, https://clickhouse.com/docs/engines/table-engines/mergetree-family/annindexes
+** Index <code>vector_similarity</code>, réglages de recherche et stratégies de filtrage.
+* The Movie Database (TMDB), « TMDB 5000 Movie Dataset », jeu de données, Kaggle, https://www.kaggle.com/datasets/tmdb/tmdb-movie-metadata
+** Les films de la démonstration (résumés, genres, mots-clés, acteurs).
+* Wikipédia, « Vector database », encyclopédie en ligne, https://en.wikipedia.org/wiki/Vector_database
+** Définition générale et liste des principaux produits ; point de départ de notre veille.

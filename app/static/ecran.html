@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CinéVecteur · Écran</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/commun.css">
+<style>
+html,body{height:100%;overflow:hidden}
+body{display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);height:100vh;width:100vw}
+header{display:flex;align-items:center;gap:22px;padding:14px 26px;border-bottom:1px solid var(--bord);min-width:0}
+header h1{font-size:44px}
+.direct{display:inline-flex;align-items:center;gap:8px;font:600 12px 'Inter';letter-spacing:.25em;text-transform:uppercase;
+  color:#fff;background:var(--rouge);padding:6px 12px;border-radius:6px}
+.direct::before{content:"";width:9px;height:9px;border-radius:50%;background:#fff;animation:cl 1s steps(2) infinite}
+@keyframes cl{50%{opacity:0}}
+.compte{font:400 14px 'JetBrains Mono',monospace;color:var(--gris)}
+.qr{margin-left:auto;display:flex;align-items:center;gap:14px}
+.qr .txt{text-align:right;font-size:13px;color:var(--gris);line-height:1.4}
+.qr .txt b{color:var(--creme);font:400 15px 'JetBrains Mono',monospace}
+#qr svg{width:92px;height:92px;background:#fff;border-radius:10px;padding:5px;display:block}
+main{display:grid;grid-template-columns:minmax(0,1fr) 580px;min-height:0;min-width:0}
+.zone-carte{position:relative;min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+.legende{position:absolute;left:22px;bottom:14px;display:flex;flex-wrap:wrap;gap:6px 16px;max-width:70%;font-size:13px;color:var(--gris)}
+.legende span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:6px;vertical-align:-1px}
+.vide{position:absolute;inset:0;display:grid;place-items:center;text-align:center;pointer-events:none}
+.vide p{font:400 46px 'Bebas Neue',Impact,sans-serif;color:var(--creme);opacity:.85;margin:0}
+.vide small{display:block;font:400 18px 'Inter';color:var(--gris);margin-top:8px}
+aside{border-left:1px solid var(--bord);padding:20px 26px 20px 24px;min-width:0;display:flex;flex-direction:column;gap:14px;min-height:0;overflow:hidden}
+.requete{font:600 26px/1.25 'Inter';color:var(--creme);min-height:66px}
+.requete.cache{filter:blur(10px)}
+.vec{font:400 13px 'JetBrains Mono',monospace;color:var(--or);background:#110f0d;border:1px solid var(--bord);border-radius:8px;padding:8px 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.duel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;min-height:0}
+.col{min-width:0}
+.col h2{margin:0 0 4px;font:400 24px 'Bebas Neue',Impact,sans-serif;letter-spacing:.03em}
+.col .ms{font:400 30px 'JetBrains Mono',monospace;color:var(--creme)}
+.col .ms small{font-size:14px;color:var(--gris)}
+.col ol{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:7px}
+.col li{background:var(--carte);border:1px solid var(--bord);border-radius:8px;padding:7px 10px;font-size:14px}
+.col li .t{display:flex;justify-content:space-between;gap:8px}
+.col li .t b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.col li .t span{flex:none}
+.col li .t span{font-family:'JetBrains Mono',monospace;color:var(--gris);font-size:12px}
+.col li .barre{margin-top:5px;height:4px}
+.pg h2{color:var(--vert)} .pg li .barre>i{background:var(--vert)}
+.ch h2{color:var(--rose)} .ch li .barre>i{background:var(--rose)}
+.accord{font-size:14px;color:var(--gris)}
+.accord b{color:var(--or)}
+footer{display:flex;align-items:center;gap:16px;padding:10px 26px;border-top:1px solid var(--bord);font-size:14px;min-width:0}
+.historique{flex:1;min-width:0;white-space:nowrap;overflow:hidden;color:var(--gris);mask:linear-gradient(90deg,#000 85%,transparent)}
+.historique span{margin-right:26px}
+.historique span::before{content:"🎬 "}
+#saisie{width:620px;background:#221d18;color:var(--creme);border:2px solid var(--or);border-radius:999px;padding:12px 22px;font:600 18px 'Inter';outline:none}
+#saisie:focus{box-shadow:0 0 0 4px rgba(232,184,74,.25)}
+#saisie::placeholder{color:#b9ad9b}
+.aide{font-size:12px;color:#6f665b}
+</style>
+</head>
+<body>
+<header>
+  <h1 class="titre-cine">CinéVecteur</h1>
+  <span class="direct">En direct</span>
+  <span class="compte" id="compte">…</span>
+  <div class="qr"><div class="txt">Participez :<br><b id="url">—</b></div><div id="qr"></div></div>
+</header>
+
+<main>
+  <div class="zone-carte">
+    <canvas id="c"></canvas>
+    <div class="legende" id="legende"></div>
+    <div class="vide" id="vide"><div><p>Lancez une description à voix haute…</p><small>chaque point est un film · les films qui se ressemblent sont proches</small></div></div>
+  </div>
+  <aside>
+    <div class="requete" id="req"><span class="muted">En attente de la première description…</span></div>
+    <div class="vec" id="vec">vecteur : [ … ] · 384 nombres</div>
+    <div class="duel">
+      <div class="col pg"><h2>PostgreSQL + pgvector</h2><div class="ms" id="ms-pg">— <small>ms</small></div><ol id="r-pg"></ol></div>
+      <div class="col ch"><h2>ClickHouse</h2><div class="ms" id="ms-ch">— <small>ms</small></div><ol id="r-ch"></ol></div>
+    </div>
+    <div class="accord" id="accord"></div>
+  </aside>
+</main>
+
+<footer>
+  <div class="historique" id="hist"></div>
+  <input id="saisie" placeholder="🎤 Tapez la description de la salle, puis Entrée" maxlength="200">
+  <span class="aide">/ saisir · Échap sortir · H masquer · C effacer · F plein écran</span>
+</footer>
+
+<script src="/static/qrcode.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const cv = $('c'), ctx = cv.getContext('2d');
+let CARTE = null, fond = null, actuelle = null, anciennes = [], cache = false, debutAnim = 0, nbRecherches = 0;
+
+// ---------------------------------------------------------------- carte --
+function dims(){ const r = cv.getBoundingClientRect(); return {w:r.width, h:r.height}; }
+function proj(x, y){ const {w,h} = dims(), m = 40; return [m + x*(w-2*m), h - m - y*(h-2*m)]; }
+
+function dessinerFond(){
+  const dpr = window.devicePixelRatio || 1, {w,h} = dims();
+  cv.width = w*dpr; cv.height = h*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
+  fond = document.createElement('canvas'); fond.width = cv.width; fond.height = cv.height;
+  const f = fond.getContext('2d'); f.setTransform(dpr,0,0,dpr,0,0);
+  if (!CARTE) return;
+  const r = CARTE.nb > 3000 ? 2 : 4;
+  f.globalAlpha = CARTE.nb > 3000 ? .55 : .8;
+  for (let i = 0; i < CARTE.nb; i++){
+    const [px,py] = proj(CARTE.x[i], CARTE.y[i]);
+    f.fillStyle = CARTE.familles[CARTE.f[i]].couleur;
+    f.beginPath(); f.arc(px,py,r,0,Math.PI*2); f.fill();
+  }
+}
+
+function etiquette(texte, x, y, couleur){
+  ctx.font = '600 15px Inter'; const w = ctx.measureText(texte).width + 16;
+  const bx = Math.min(Math.max(x + 12, 8), dims().w - w - 8), by = y - 30;
+  ctx.fillStyle = 'rgba(11,10,9,.88)'; ctx.strokeStyle = couleur; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.roundRect(bx, by, w, 24, 6); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#f3eadb'; ctx.fillText(texte, bx + 8, by + 17);
+}
+
+function boucle(t){
+  const {w,h} = dims();
+  ctx.clearRect(0,0,w,h);
+  if (fond) ctx.drawImage(fond, 0, 0, w, h);
+  // anciennes requêtes : petits points rouges
+  anciennes.forEach(a => { const [x,y] = proj(a.x,a.y); ctx.fillStyle = 'rgba(217,67,59,.45)';
+    ctx.beginPath(); ctx.arc(x,y,5,0,Math.PI*2); ctx.fill(); });
+  if (actuelle){
+    const e = Math.min(1, (t - debutAnim)/900), ease = 1 - Math.pow(1-e, 3);
+    const [qx,qy] = proj(actuelle.x, actuelle.y);
+    const y = -40 + (qy + 40)*ease;
+    if (e >= 1){
+      actuelle.voisins_xy.forEach((v,i) => {
+        const [vx,vy] = proj(v[0],v[1]);
+        ctx.strokeStyle = 'rgba(232,184,74,.85)'; ctx.lineWidth = 2; ctx.setLineDash([6,5]);
+        ctx.beginPath(); ctx.moveTo(qx,qy); ctx.lineTo(vx,vy); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = '#f3eadb'; ctx.beginPath(); ctx.arc(vx,vy,6,0,Math.PI*2); ctx.fill();
+      });
+      actuelle.pg.resultats.slice(0,3).forEach((f,i) => {
+        const v = actuelle.voisins_xy[i]; if (!v) return; const [vx,vy] = proj(v[0],v[1]);
+        etiquette(f.titre, vx, vy + i*4, '#e8b84a');
+      });
+      const p = ((t - debutAnim) % 1600)/1600;
+      ctx.strokeStyle = `rgba(217,67,59,${1-p})`; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(qx,qy,10 + p*40,0,Math.PI*2); ctx.stroke();
+    }
+    ctx.fillStyle = '#d9433b'; ctx.beginPath(); ctx.arc(qx,y,11,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+  }
+  requestAnimationFrame(boucle);
+}
+
+// ------------------------------------------------------------- panneau --
+function liste(ol, res){
+  ol.innerHTML = '';
+  res.slice(0,5).forEach(f => {
+    const li = document.createElement('li'), t = document.createElement('div'); t.className = 't';
+    const b = document.createElement('b'); b.textContent = f.titre;
+    const s = document.createElement('span'); s.textContent = Math.round(f.similarite*100) + ' %';
+    t.append(b, s);
+    const bar = document.createElement('div'); bar.className = 'barre';
+    const i = document.createElement('i'); i.style.width = Math.max(3, f.similarite*100) + '%'; bar.appendChild(i);
+    li.append(t, bar); ol.appendChild(li);
+  });
+}
+
+function recevoir(d, anim = true){
+  nbRecherches++;
+  if (actuelle) { anciennes.push({x:actuelle.x, y:actuelle.y}); anciennes = anciennes.slice(-25); }
+  actuelle = d; debutAnim = anim ? performance.now() : performance.now() - 2000;
+  $('vide').style.display = 'none';
+  const r = $('req'); r.textContent = '« ' + d.texte + ' »'; r.classList.toggle('cache', cache);
+  $('vec').textContent = `vecteur : [ ${d.vecteur_debut.join(', ')}, … ] · 384 nombres · modèle ${d.ms_modele} ms`;
+  $('ms-pg').innerHTML = `${d.pg.ms} <small>ms</small>`; $('ms-ch').innerHTML = `${d.ch.ms} <small>ms</small>`;
+  liste($('r-pg'), d.pg.resultats); liste($('r-ch'), d.ch.resultats);
+  const a = d.pg.resultats.slice(0,5).map(f=>f.id), b = d.ch.resultats.slice(0,5).map(f=>f.id);
+  const communs = a.filter(x => b.includes(x)).length;
+  $('accord').innerHTML = communs === 5 ? '<b>Mêmes 5 films</b> dans les deux bases ✓' : `<b>${communs}/5</b> films en commun : les index HNSW sont approximatifs !`;
+  const span = document.createElement('span'); span.textContent = d.texte; span.className = cache ? 'cache' : '';
+  $('hist').prepend(span);
+  $('compte').textContent = `${CARTE ? CARTE.nb.toLocaleString('fr-FR') : '…'} films · ${nbRecherches} recherche(s)`;
+}
+
+// ------------------------------------------------------------ démarrage --
+async function init(){
+  const rep = await fetch('/api/carte').catch(() => null);
+  if (!rep || !rep.ok){  // base pas encore prête : on le dit et on réessaie
+    const d = rep ? await rep.json().catch(() => ({})) : {};
+    $('vide').querySelector('p').textContent = 'La démo démarre…';
+    $('vide').querySelector('small').textContent = d.detail || "l'application ne répond pas encore";
+    setTimeout(init, 3000); return;
+  }
+  CARTE = await rep.json();
+  $('vide').querySelector('p').textContent = 'Lancez une description à voix haute…';
+  $('vide').querySelector('small').textContent = 'chaque point est un film · les films qui se ressemblent sont proches';
+  $('compte').textContent = `${CARTE.nb.toLocaleString('fr-FR')} films · 0 recherche`;
+  CARTE.familles.forEach(f => { const s = document.createElement('span'); s.style.setProperty('--c', f.couleur); s.textContent = f.nom; $('legende').appendChild(s); });
+  dessinerFond(); requestAnimationFrame(boucle);
+  const src = new EventSource('/api/flux');
+  src.onmessage = e => recevoir(JSON.parse(e.data));
+  src.addEventListener('historique', e => recevoir(JSON.parse(e.data), false));
+  const u = (await (await fetch('/api/url-publique')).json()).url;
+  if (u){ const qr = qrcode(0,'M'); qr.addData(u); qr.make();
+    $('qr').innerHTML = qr.createSvgTag({cellSize:4, margin:1, scalable:true}); $('url').textContent = u.replace(/^https?:\/\//,''); }
+  else { document.querySelector('.qr').style.display = 'none'; }  // pas de tunnel : saisie au clavier
+}
+new ResizeObserver(() => dessinerFond()).observe(document.querySelector('.zone-carte'));
+$('saisie').addEventListener('keydown', async e => {
+  if (e.key === 'Escape') { e.target.blur(); return; }
+  if (e.key !== 'Enter' || !e.target.value.trim()) return;
+  const texte = e.target.value; e.target.value = '';
+  const r = await fetch('/api/recherche', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({texte, source:'ecran'})});
+  if (!r.ok){ e.target.placeholder = '⚠ ' + (await r.json()).detail; setTimeout(() => e.target.placeholder = '🎤 Tapez la description de la salle, puis Entrée', 4000); }
+});
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === '/'){ e.preventDefault(); $('saisie').focus(); return; }
+  if (e.key === 'h' || e.key === 'H'){ cache = !cache; $('req').classList.toggle('cache', cache); document.querySelectorAll('#hist span').forEach(s => s.style.filter = cache ? 'blur(6px)' : ''); }
+  if (e.key === 'c' || e.key === 'C'){ anciennes = []; actuelle = null; $('hist').innerHTML = ''; $('vide').style.display = ''; }
+  if (e.key === 'f' || e.key === 'F'){ document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }
+});
+init();
+</script>
+</body>
+</html>

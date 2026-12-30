@@ -1,0 +1,21 @@
+@font-face{font-family:'Bebas Neue';font-weight:400;font-display:swap;src:url(fonts/bebas-neue-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Inter';font-weight:400;font-display:swap;src:url(fonts/inter-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Inter';font-weight:600;font-display:swap;src:url(fonts/inter-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Inter';font-weight:800;font-display:swap;src:url(fonts/inter-latin-800-normal.woff2) format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-weight:400;font-display:swap;src:url(fonts/jetbrains-mono-latin-400-normal.woff2) format('woff2')}
+
+:root{
+  --noir:#0b0a09; --carte:#1d1915; --bord:#2c261f; --bord2:#3a3229;
+  --or:#e8b84a; --rouge:#d9433b; --creme:#f3eadb; --gris:#9c9284;
+  --vert:#5fbf7f; --rose:#e27aa8; --bleu:#5aa9e6;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--noir);color:var(--creme);font-family:'Inter',system-ui,sans-serif}
+body{background:radial-gradient(ellipse at 50% 0%,#1c1712 0%,var(--noir) 65%) fixed}
+.titre-cine{font-family:'Bebas Neue',Impact,sans-serif;letter-spacing:.03em;line-height:1;margin:0;
+  background:linear-gradient(180deg,#fff2cf,var(--or) 55%,#a3741c);-webkit-background-clip:text;background-clip:text;color:transparent}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+.muted{color:var(--gris)}
+.barre{height:6px;border-radius:3px;background:var(--bord);overflow:hidden}
+.barre>i{display:block;height:100%;background:var(--or);border-radius:3px}

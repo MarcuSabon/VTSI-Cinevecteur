@@ -1,0 +1,2263 @@
+<!doctype html>
+<html lang="fr">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CinéVecteur — Les bases de données vectorielles</title>
+
+  <!-- reveal.js 5.2.1 (copie locale : fonctionne sans Internet le jour J) -->
+  <link rel="stylesheet" href="lib/reveal-dist/reveal.css">
+  <link rel="stylesheet" href="lib/reveal-dist/theme/black.css">
+  <link rel="stylesheet" href="lib/plugin/highlight/monokai.css">
+  <link rel="stylesheet" href="lib/fonts/fonts.css">
+
+  <style>
+    /* ================= THÈME « SALLE DE CINÉMA » ================= */
+    :root {
+      --noir: #0b0a09;
+      --ecran: #15120f;
+      --carte: #1d1915;
+      --or: #e8b84a;
+      --rouge: #d9433b;
+      --creme: #f3eadb;
+      --gris: #9c9284;
+      --bleu: #5aa9e6;
+      --vert: #5fbf7f;
+      --violet: #b07fe0;
+      --rose: #e27aa8;
+      --r-background-color: var(--noir);
+      --r-main-font: 'Inter', system-ui, sans-serif;
+      --r-main-color: var(--creme);
+      --r-heading-font: 'Bebas Neue', Impact, sans-serif;
+      --r-heading-color: var(--creme);
+      --r-heading-text-transform: none;
+      --r-heading-letter-spacing: .02em;
+      --r-link-color: var(--or);
+      --r-code-font: 'JetBrains Mono', monospace;
+      --r-main-font-size: 34px;
+    }
+
+    .reveal-viewport {
+      background: radial-gradient(ellipse at 50% 30%, #1c1712 0%, var(--noir) 70%)
+    }
+
+    .reveal h1 {
+      font-size: 3.4em;
+      line-height: .95
+    }
+
+    .reveal h2 {
+      font-size: 2.3em;
+      color: var(--or)
+    }
+
+    .reveal h3 {
+      font-size: 1.4em;
+      color: var(--creme)
+    }
+
+    .reveal p,
+    .reveal li {
+      line-height: 1.35
+    }
+
+    .reveal strong {
+      color: var(--or)
+    }
+
+    .reveal small,
+    .muted {
+      color: var(--gris)
+    }
+
+    .reveal code {
+      color: var(--or)
+    }
+
+    .reveal pre {
+      box-shadow: none;
+      width: 100%;
+      font-size: .56em
+    }
+
+    .reveal pre code {
+      max-height: 520px;
+      border-radius: 10px;
+      padding: 18px 20px;
+      background: #110f0d;
+      border: 1px solid #2c261f
+    }
+
+    .reveal ul {
+      display: block
+    }
+
+    .reveal .slides section {
+      text-align: left
+    }
+
+    .reveal .slides section.center {
+      text-align: center
+    }
+
+    /* Grain de pellicule, très léger */
+    .reveal-viewport::after {
+      content: "";
+      position: fixed;
+      inset: -50%;
+      pointer-events: none;
+      z-index: 1;
+      opacity: .05;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      animation: grain 1.2s steps(6) infinite
+    }
+
+    @keyframes grain {
+      0% {
+        transform: translate(0, 0)
+      }
+
+      33% {
+        transform: translate(-3%, 2%)
+      }
+
+      66% {
+        transform: translate(2%, -3%)
+      }
+
+      100% {
+        transform: translate(0, 0)
+      }
+    }
+
+    @media (prefers-reduced-motion:reduce) {
+      .reveal-viewport::after {
+        animation: none
+      }
+    }
+
+    /* Pastille d'orateur (coin haut droit) : or = Marcus, bleu = Emilio, moitié-moitié = les deux.
+       Le nom reste dans le HTML (lecteurs d'écran) mais n'est pas affiché. */
+    .orateur {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--or);
+      font-size: 0;
+      color: transparent;
+      overflow: hidden
+    }
+
+    .orateur.b {
+      background: var(--bleu)
+    }
+
+    .orateur.ab {
+      background: linear-gradient(90deg, var(--or) 50%, var(--bleu) 50%)
+    }
+
+    .lien-demo {
+      display: inline-block;
+      font: 400 1.5em 'Bebas Neue', Impact, sans-serif;
+      letter-spacing: .04em;
+      color: var(--noir) !important;
+      background: var(--or);
+      padding: .35em 1em;
+      border-radius: 16px;
+      text-decoration: none
+    }
+
+    .lien-demo:hover {
+      background: #f3cd6d
+    }
+
+    section.scene .orateur {
+      top: 16px;
+      right: 18px
+    }
+
+    /* Petit sur-titre « acte » */
+    .kicker {
+      font: 600 .45em 'Inter';
+      letter-spacing: .3em;
+      text-transform: uppercase;
+      color: var(--rouge);
+      margin-bottom: .2em
+    }
+
+    /* Diapos d'acte : pellicule en haut et en bas */
+    section.acte {
+      text-align: center !important
+    }
+
+    section.acte::before,
+    section.acte::after {
+      content: "";
+      position: absolute;
+      left: -60px;
+      right: -60px;
+      height: 46px;
+      background: repeating-linear-gradient(90deg, transparent 0 18px, var(--noir) 18px 34px), #2a241d;
+      -webkit-mask: linear-gradient(#000 0 0);
+      border-top: 6px solid #2a241d;
+      border-bottom: 6px solid #2a241d
+    }
+
+    section.acte::before {
+      top: -30px
+    }
+
+    section.acte::after {
+      bottom: -30px
+    }
+
+    section.acte {
+      padding-top: 30px !important
+    }
+
+    section.acte h1 {
+      font-size: 4.6em;
+      margin: 0;
+      line-height: 1
+    }
+
+    section.acte .num {
+      font: 400 1.2em 'Bebas Neue', Impact, sans-serif;
+      color: var(--rouge);
+      letter-spacing: .2em;
+      margin-top: 40px
+    }
+
+    section.acte p {
+      color: var(--gris);
+      font-size: .8em
+    }
+
+    /* Affiche de titre */
+    .affiche {
+      text-align: center !important
+    }
+
+    .affiche .studio {
+      font: 600 .45em 'Inter';
+      letter-spacing: .4em;
+      text-transform: uppercase;
+      color: var(--gris)
+    }
+
+    .affiche h1 {
+      font-size: 5.4em;
+      margin: .1em 0 0;
+      background: linear-gradient(180deg, #fff2cf, var(--or) 55%, #a3741c);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 6px 24px rgba(232, 184, 74, .25))
+    }
+
+    .affiche .tag {
+      font-size: .9em;
+      color: var(--creme);
+      margin-top: -.2em
+    }
+
+    .affiche .credits {
+      margin-top: 1.4em;
+      font: 400 .5em 'Inter';
+      letter-spacing: .18em;
+      text-transform: uppercase;
+      color: var(--gris);
+      line-height: 1.8
+    }
+
+    .affiche .credits b {
+      color: var(--creme);
+      font-weight: 600
+    }
+
+    /* Cartes / colonnes */
+    .cols {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 28px;
+      align-items: start
+    }
+
+    .cols3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 22px
+    }
+
+    .carte {
+      background: var(--carte);
+      border: 1px solid #2c261f;
+      border-radius: 14px;
+      padding: 20px 24px
+    }
+
+    .carte h3 {
+      margin: 0 0 .3em;
+      font-size: 1.1em
+    }
+
+    .carte p,
+    .carte li {
+      font-size: .68em;
+      margin: .2em 0
+    }
+
+    .carte.or {
+      border-color: var(--or)
+    }
+
+    .carte.rouge {
+      border-color: var(--rouge)
+    }
+
+    .carte.bleu {
+      border-color: var(--bleu)
+    }
+
+    /* Barre de recherche façon streaming */
+    .recherche {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: #221d18;
+      border: 2px solid #3a3229;
+      border-radius: 999px;
+      padding: 14px 26px;
+      font-size: .78em;
+      color: var(--creme)
+    }
+
+    .recherche .loupe {
+      color: var(--or);
+      font-size: 1.1em
+    }
+
+    .resultats {
+      margin-top: 18px;
+      display: grid;
+      gap: 10px
+    }
+
+    .res {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--carte);
+      border-left: 5px solid var(--or);
+      border-radius: 8px;
+      padding: 10px 18px;
+      font-size: .66em
+    }
+
+    .res .score {
+      font: 600 .9em 'JetBrains Mono', monospace;
+      color: var(--or)
+    }
+
+    .vide {
+      font: 600 .7em 'JetBrains Mono', monospace;
+      color: var(--rouge);
+      padding: 12px 18px;
+      border: 1px dashed var(--rouge);
+      border-radius: 8px;
+      margin-top: 18px
+    }
+
+    /* Vecteur affiché */
+    .vecteur {
+      font: 400 .62em 'JetBrains Mono', monospace;
+      color: var(--or);
+      background: #110f0d;
+      border: 1px solid #2c261f;
+      border-radius: 10px;
+      padding: 14px 18px;
+      word-break: break-all
+    }
+
+    .fleche {
+      font-size: 1.6em;
+      color: var(--rouge);
+      text-align: center;
+      line-height: 1
+    }
+
+    /* Schémas SVG */
+    svg text {
+      font-family: 'Inter', sans-serif
+    }
+
+    svg .fragment {
+      transition: opacity .5s ease
+    }
+
+    /* Tableau */
+    .reveal table {
+      font-size: .6em;
+      margin: 0;
+      border-collapse: collapse;
+      width: 100%
+    }
+
+    .reveal table th {
+      color: var(--or);
+      border-bottom: 2px solid var(--or) !important;
+      text-align: left
+    }
+
+    .reveal table td,
+    .reveal table th {
+      padding: .45em .7em !important;
+      border-bottom: 1px solid #2c261f
+    }
+
+    .aremplir {
+      color: var(--rouge);
+      font-family: 'JetBrains Mono', monospace
+    }
+
+    /* QR */
+    #qr svg {
+      width: 300px;
+      height: 300px;
+      background: #fff;
+      border-radius: 16px;
+      padding: 12px
+    }
+
+    /* Générique défilant */
+    .generique {
+      height: 560px;
+      overflow: hidden;
+      position: relative;
+      -webkit-mask: linear-gradient(transparent, #000 15%, #000 85%, transparent)
+    }
+
+    .generique .rouleau {
+      text-align: center;
+      position: absolute;
+      width: 100%;
+      top: 100%
+    }
+
+    section.present .generique .rouleau {
+      animation: defile 38s linear forwards
+    }
+
+    @keyframes defile {
+      to {
+        transform: translateY(-200%)
+      }
+    }
+
+    .generique .role {
+      font: 600 .42em 'Inter';
+      letter-spacing: .3em;
+      text-transform: uppercase;
+      color: var(--gris);
+      margin-top: 1.4em
+    }
+
+    .generique .nom {
+      font: 400 1em 'Bebas Neue';
+      letter-spacing: .05em;
+      color: var(--creme)
+    }
+
+    .generique .src {
+      font-size: .42em;
+      color: var(--gris);
+      line-height: 1.6
+    }
+
+    .reveal .progress {
+      color: var(--or);
+      height: 4px
+    }
+
+    .reveal .slide-number {
+      background: transparent;
+      color: var(--gris);
+      font-family: 'JetBrains Mono', monospace
+    }
+
+    /* Export PDF (index.html?print-pdf) : pas de grain ni d'animation */
+    @media print {
+      .reveal-viewport::after {
+        display: none !important
+      }
+
+      * {
+        animation: none !important;
+        transition: none !important
+      }
+    }
+
+    /* ===== Ajouts v2 ===== */
+    .reveal .slides section {
+      font-size: 1em
+    }
+
+    .intro {
+      font-size: .72em;
+      color: var(--creme);
+      margin: .1em 0 .6em
+    }
+
+    .petit {
+      font-size: .62em
+    }
+
+    .tres-petit {
+      font-size: .5em
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', monospace
+    }
+
+    .cols-60 {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 28px;
+      align-items: start
+    }
+
+    .cols-40 {
+      display: grid;
+      grid-template-columns: 1fr 1.25fr;
+      gap: 28px;
+      align-items: start
+    }
+
+    .grille4 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px
+    }
+
+    .encadre {
+      border-left: 5px solid var(--or);
+      background: #1a1612;
+      padding: 12px 18px;
+      border-radius: 0 10px 10px 0;
+      font-size: .62em;
+      margin-top: 14px
+    }
+
+    .encadre.rouge {
+      border-color: var(--rouge)
+    }
+
+    .encadre.bleu {
+      border-color: var(--bleu)
+    }
+
+    .encadre b {
+      color: var(--or)
+    }
+
+    /* Étapes numérotées */
+    .etapes {
+      counter-reset: e;
+      display: grid;
+      gap: 10px;
+      margin-top: 8px
+    }
+
+    .etape {
+      counter-increment: e;
+      display: grid;
+      grid-template-columns: 44px 1fr;
+      gap: 14px;
+      align-items: start;
+      background: var(--carte);
+      border: 1px solid #2c261f;
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-size: .6em
+    }
+
+    .etape::before {
+      content: counter(e);
+      display: grid;
+      place-items: center;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--or);
+      color: var(--noir);
+      font: 400 1.5em 'Bebas Neue', Impact, sans-serif
+    }
+
+    .etape b {
+      color: var(--or)
+    }
+
+    /* Tableaux de vecteurs « à la main » */
+    .reveal table.vec td,
+    .reveal table.vec th {
+      text-align: center
+    }
+
+    .reveal table.vec td:first-child {
+      text-align: left
+    }
+
+    .reveal table.vec td.n {
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--or)
+    }
+
+    /* Programme façon billet de cinéma */
+    .programme {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 8px;
+      margin-top: 22px
+    }
+
+    .prog {
+      background: var(--carte);
+      border: 1px solid #2c261f;
+      border-radius: 10px;
+      padding: 14px 8px;
+      text-align: center
+    }
+
+    .prog .t {
+      font: 400 1.15em 'Bebas Neue', Impact, sans-serif;
+      color: var(--creme);
+      display: block;
+      line-height: 1
+    }
+
+    .prog .s {
+      font-size: .42em;
+      color: var(--gris);
+      display: block;
+      margin-top: 6px;
+      line-height: 1.3
+    }
+
+    .prog .m {
+      font: 400 .4em 'JetBrains Mono', monospace;
+      color: var(--or);
+      display: block;
+      margin-top: 6px
+    }
+
+    .prog.demo {
+      border: 2px solid var(--rouge);
+      background: #22110f
+    }
+
+    .prog.demo .t {
+      color: var(--rouge)
+    }
+
+    /* Diapos de DÉMO : cadre rouge + voyant « EN DIRECT » */
+    section.scene {
+      border: 3px solid var(--rouge);
+      border-radius: 18px;
+      padding: 22px 30px !important;
+      box-shadow: 0 0 0 6px rgba(217, 67, 59, .12), inset 0 0 60px rgba(217, 67, 59, .08);
+      box-sizing: border-box
+    }
+
+    .direct {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font: 600 .42em 'Inter';
+      letter-spacing: .25em;
+      text-transform: uppercase;
+      color: #fff;
+      background: var(--rouge);
+      padding: .35em .9em;
+      border-radius: 6px
+    }
+
+    .direct::before {
+      content: "";
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #fff;
+      animation: clignote 1s steps(2) infinite
+    }
+
+    @keyframes clignote {
+      50% {
+        opacity: 0
+      }
+    }
+
+    .bascule {
+      font: 600 .5em 'JetBrains Mono', monospace;
+      color: var(--rouge);
+      margin: .4em 0 .2em
+    }
+
+    .reveal ul.checklist {
+      list-style: none;
+      margin: 0 !important;
+      padding: 0
+    }
+
+    .reveal .checklist li {
+      font-size: .6em;
+      margin: .35em 0;
+      padding-left: 1.5em;
+      position: relative
+    }
+
+    .reveal .checklist li::before {
+      content: "▶";
+      position: absolute;
+      left: 0;
+      color: var(--rouge);
+      font-size: .8em;
+      top: .15em
+    }
+
+    .secours {
+      font-size: .5em;
+      color: var(--gris);
+      border-top: 1px dashed #3a3229;
+      margin-top: 12px;
+      padding-top: 8px
+    }
+
+    .reveal .scene pre {
+      font-size: .5em
+    }
+
+    .reveal .scene pre code {
+      max-height: 330px
+    }
+  </style>
+</head>
+
+<body>
+  <div class="reveal">
+    <div class="slides">
+
+      <!-- ============================================================ -->
+      <!-- AFFICHE                                                      -->
+      <!-- ============================================================ -->
+      <section class="affiche" data-transition="fade">
+        <div class="studio">Polytech Grenoble · INFO5 présente</div>
+        <h1>CinéVecteur</h1>
+        <p class="tag">Quand une base de données comprend ce que vous <em>voulez dire</em></p>
+        <div class="credits">
+          Une présentation de <b>Marcus Sabon</b> &amp; <b>Emilio Stien</b><br>
+          Avec <b>PostgreSQL + pgvector</b> et <b>ClickHouse</b><br>
+          Veille technologique et stratégique · 2026
+        </div>
+        <aside class="notes">
+          [MARCUS · 0:00] Laisser l'affiche 5 secondes en silence. « Bonjour à tous. Aujourd'hui, on vous emmène au
+          cinéma. »
+        </aside>
+      </section>
+
+      <!-- ============================================================ -->
+      <!-- BANDE-ANNONCE                                                -->
+      <!-- ============================================================ -->
+      <section data-auto-animate>
+        <span class="orateur">Marcus</span>
+        <div class="kicker">Bande-annonce</div>
+        <h2>Vous cherchez un film…</h2>
+        <div class="recherche"><span class="loupe">⌕</span>un film où un homme entre dans les rêves des autres pour
+          voler des idées</div>
+        <pre class="fragment"><code class="language-sql" data-trim id="ba-sql">
+SELECT titre FROM films
+WHERE resume LIKE '%rêve%' AND resume LIKE '%voler des idées%';
+  </code></pre>
+        <div class="vide fragment" id="ba-like">0 ligne. Le résumé d'Inception parle de « subconscient » et d'«
+          extraction »…</div>
+        <p class="fragment petit" style="margin-top:16px">Une base classique compare des <strong>caractères</strong>.
+          Elle ne sait pas que « rêve » et « sommeil » ou « voler » et « extraire » veulent dire la même chose ici.</p>
+        <aside class="notes">
+          [MARCUS · 0:15] Lire la requête à voix haute, comme quelqu'un sur Netflix.
+          « En SQL classique, on cherche des mots. Résultat : rien. Le bon film n'utilise pas nos mots. »
+        </aside>
+      </section>
+
+      <section data-auto-animate>
+        <span class="orateur">Marcus</span>
+        <div class="kicker">Bande-annonce</div>
+        <h2>…et la base vous comprend</h2>
+        <div class="recherche"><span class="loupe">⌕</span>un film où un homme entre dans les rêves des autres pour
+          voler des idées</div>
+        <div class="resultats" id="ba-res">
+          <div class="res fragment"><span>🎬 Inception <small>(2010)</small></span><span class="score">n°1</span></div>
+          <div class="res fragment"><span>🎬 Paprika <small>(2006)</small></span><span class="score">n°2</span></div>
+          <div class="res fragment"><span>🎬 Eternal Sunshine of the Spotless Mind <small>(2004)</small></span><span
+              class="score">n°3</span></div>
+        </div>
+        <p class="fragment" style="font-size:.7em;margin-top:22px">Aucun mot-clé en commun. <strong>Même sens.</strong>
+          C'est ce que fait une <strong>base de données vectorielle</strong>.</p>
+        <aside class="notes">
+          [MARCUS · 0:45] Faire apparaître les résultats un par un.
+          À souligner : les résumés de la base sont en ANGLAIS, la question est en FRANÇAIS. Le modèle d'embedding est
+          multilingue :
+          il place « rêve » et « dream » au même endroit. Une recherche par mots-clés en est incapable.
+          Ces résultats sont remplacés automatiquement par ceux de VOTRE base (presentation/donnees/bande_annonce.js,
+          écrit par scripts/charger.py), avec le score de similarité.
+        </aside>
+      </section>
+
+      <section class="center">
+        <span class="orateur">Marcus</span>
+        <h2 style="font-size:2.6em;line-height:1.05">Comment un ordinateur sait-il<br>qu'<em
+            style="color:var(--creme)">Inception</em> et <em style="color:var(--creme)">Paprika</em><br>racontent la
+          même chose ?</h2>
+        <p class="muted fragment" style="font-size:.7em">et comment le retrouver en quelques millisecondes parmi des
+          millions de films ?</p>
+        <aside class="notes">
+          [MARCUS · 1:15] Poser la question fil rouge, marquer une pause. On y répondra à la toute fin.
+        </aside>
+      </section>
+
+      <section>
+        <span class="orateur">Marcus</span>
+        <h2>Au programme de la séance</h2>
+        <p class="intro">Trois actes de théorie, entrecoupés de <strong style="color:var(--rouge)">trois scènes de démo
+            en direct</strong>.</p>
+        <div class="programme">
+          <div class="prog"><span class="t">Bande-annonce</span><span class="s">le problème</span><span class="m">2
+              min</span></div>
+          <div class="prog"><span class="t">Acte I</span><span class="s">le sens devient un vecteur</span><span
+              class="m">7 min</span></div>
+          <div class="prog demo"><span class="t">Scène 1</span><span class="s">le modèle en direct</span><span
+              class="m">2 min</span></div>
+          <div class="prog"><span class="t">Acte II</span><span class="s">chercher vite</span><span class="m">7
+              min</span></div>
+          <div class="prog demo"><span class="t">Scène 2</span><span class="s">à vous de jouer 🎤</span><span
+              class="m">5 min</span></div>
+          <div class="prog"><span class="t">Acte III</span><span class="s">veille &amp; stratégie</span><span
+              class="m">5 min</span></div>
+          <div class="prog"><span class="t">Générique</span><span class="s">verdict + questions</span><span class="m">1
+              min</span></div>
+        </div>
+
+        <aside class="notes">
+          [MARCUS · 1:40] Présenter le déroulé en 20 secondes. Insister : « vous allez participer ».
+          → « Emilio, à toi pour le premier acte. »
+        </aside>
+      </section>
+
+      <!-- ============================================================ -->
+      <!-- ACTE I                                                       -->
+      <!-- ============================================================ -->
+      <section class="acte">
+        <div class="num">Acte I</div>
+        <h1>Le sens devient un vecteur</h1>
+        <div class="num"></div>
+        <aside class="notes">[EMILIO · 2:00] 7 minutes pour l'acte I.</aside>
+      </section>
+
+      <section>
+        <span class="orateur b">Emilio</span>
+        <h2>Ce que savent faire les bases classiques</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Outil</th>
+              <th>Question qu'il sait traiter</th>
+              <th>Limite</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Index B-tree</strong></td>
+              <td>« titre = 'Inception' », « année &gt; 2000 »</td>
+              <td>égalité et ordre seulement</td>
+            </tr>
+            <tr class="fragment">
+              <td><strong>LIKE '%…%'</strong></td>
+              <td>« le résumé contient le mot <em>rêve</em> »</td>
+              <td>mots exacts, lent sur gros volumes</td>
+            </tr>
+            <tr class="fragment">
+              <td><strong>Recherche plein texte</strong></td>
+              <td>« rêve » trouve aussi « rêves », « rêver »</td>
+              <td>même famille de mots, pas les synonymes ni le sens</td>
+            </tr>
+            <tr class="fragment">
+              <td style="color:var(--rouge)"><strong>???</strong></td>
+              <td>« un film <em>qui ressemble</em> à cette description »</td>
+              <td>il faut <strong>mesurer une ressemblance</strong></td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="encadre fragment">Idée clé : pour mesurer une ressemblance, on transforme chaque texte en
+          <b>position dans un espace</b>. Deux textes qui se ressemblent sont <b>proches</b> dans cet espace.
+        </div>
+        <aside class="notes">
+          [EMILIO · 2:15] Partir de ce qu'ils connaissent (cours de BD). Les index classiques répondent à « est-ce égal
+          ? » ou « est-ce plus grand ? ».
+          Personne ne sait répondre à « est-ce que ça se ressemble ? » → c'est le rôle des vecteurs.
+        </aside>
+      </section>
+
+      <section>
+        <span class="orateur b">Emilio</span>
+        <h2>Un vecteur, à la main</h2>
+        <p class="intro">Imaginons qu'on note chaque film sur <strong>3 critères</strong>, de 0 à 1. Chaque film devient
+          une liste de 3 nombres : un <strong>vecteur</strong>.</p>
+        <table class="vec">
+          <thead>
+            <tr>
+              <th>Film</th>
+              <th>💥 Action</th>
+              <th>😂 Humour</th>
+              <th>🚀 Science-fiction</th>
+              <th>Vecteur</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Inception</td>
+              <td class="n">0.8</td>
+              <td class="n">0.1</td>
+              <td class="n">0.9</td>
+              <td class="n">[0.8, 0.1, 0.9]</td>
+            </tr>
+            <tr class="fragment">
+              <td>Paprika</td>
+              <td class="n">0.6</td>
+              <td class="n">0.2</td>
+              <td class="n">0.95</td>
+              <td class="n">[0.6, 0.2, 0.95]</td>
+            </tr>
+            <tr class="fragment">
+              <td>Camping 3</td>
+              <td class="n">0.1</td>
+              <td class="n">0.9</td>
+              <td class="n">0.0</td>
+              <td class="n">[0.1, 0.9, 0.0]</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="cols" style="margin-top:18px">
+          <div class="encadre fragment">Comme une adresse GPS (latitude, longitude) situe un lieu avec <b>2 nombres</b>,
+            ce vecteur situe un film avec <b>3 nombres</b>.</div>
+          <div class="encadre rouge fragment">Problème : qui choisit les critères ? Et 3, c'est trop peu pour décrire un
+            film. En pratique : <b>384 critères</b>… choisis par une machine.</div>
+        </div>
+        <aside class="notes">
+          [EMILIO · 3:00] Diapo la plus importante pour la vulgarisation : prendre le temps.
+          Ces notes sont inventées pour l'exemple, on le dit au public. On les réutilise pour le calcul de distance plus
+          loin.
+        </aside>
+      </section>
+
+      <section>
+        <span class="orateur b">Emilio</span>
+        <div class="kicker">Le modèle d'embedding</div>
+        <h2>Qui choisit les critères ?</h2>
+        <div class="cols-60">
+          <div>
+            <p class="intro">Un <strong>embedding</strong> (« plongement ») est un vecteur produit par un <strong>réseau
+                de neurones</strong> à partir d'un texte.</p>
+            <div class="etapes">
+              <div class="etape fragment">
+                <div>On lui montre des millions de <b>paires de phrases</b> : certaines disent la même chose (« un chat
+                  dort » / « un félin fait la sieste »), d'autres non.</div>
+              </div>
+              <div class="etape fragment">
+                <div>À chaque paire, on ajuste le réseau pour <b>rapprocher</b> les vecteurs des phrases équivalentes et
+                  <b>éloigner</b> les autres.
+                </div>
+              </div>
+              <div class="etape fragment">
+                <div>À la fin, le réseau a <b>inventé tout seul</b> ses 384 critères. Ils ne portent pas de nom lisible
+                  comme « humour » : seule la <b>position</b> compte.</div>
+              </div>
+            </div>
+          </div>
+          <svg viewBox="0 0 420 380" width="100%" class="fragment">
+            <defs>
+              <marker id="m1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M0,0L10,5L0,10z" fill="#5fbf7f" />
+              </marker>
+              <marker id="m2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M0,0L10,5L0,10z" fill="#d9433b" />
+              </marker>
+            </defs>
+            <rect x="1" y="1" width="418" height="378" rx="16" fill="#151210" stroke="#2c261f" />
+            <circle cx="140" cy="130" r="12" fill="#5aa9e6" /><text x="140" y="108" fill="#f3eadb" font-size="15"
+              text-anchor="middle">« un chat dort »</text>
+            <circle cx="260" cy="150" r="12" fill="#5aa9e6" /><text x="270" y="185" fill="#f3eadb" font-size="15"
+              text-anchor="middle">« un félin fait la sieste »</text>
+            <line x1="245" y1="147" x2="165" y2="134" stroke="#5fbf7f" stroke-width="4" marker-end="url(#m1)" />
+            <text x="200" y="60" fill="#5fbf7f" font-size="15" text-anchor="middle" font-weight="600">même sens → on
+              rapproche</text>
+            <circle cx="300" cy="310" r="12" fill="#e8b84a" /><text x="300" y="345" fill="#f3eadb" font-size="15"
+              text-anchor="middle">« le bitcoin chute »</text>
+            <line x1="230" y1="215" x2="282" y2="288" stroke="#d9433b" stroke-width="4" marker-end="url(#m2)" />
+            <text x="110" y="280" fill="#d9433b" font-size="15" text-anchor="middle" font-weight="600">sens
+              différent</text>
+            <text x="110" y="300" fill="#d9433b" font-size="15" text-anchor="middle" font-weight="600">→ on
+              éloigne</text>
+          </svg>
+        </div>
+        <aside class="notes">
+          [EMILIO · 4:00] C'est l'apprentissage « contrastif ». Pas besoin du mot devant le public, l'image suffit.
+          Le modèle de notre démo est déjà entraîné et gratuit : on le télécharge, on ne l'entraîne pas nous-mêmes.
+        </aside>
+      </section>
+
+      <section>
+        <span class="orateur b">Emilio</span>
+        <h2>Du résumé au vecteur, étape par étape</h2>
+        <div class="etapes">
+          <div class="etape fragment">
+            <div><b>Découpage (tokenisation)</b> — le texte est coupé en morceaux de mots : « Dom », « Cobb », « vol »,
+              « eur »… Chaque morceau reçoit un numéro.</div>
+          </div>
+          <div class="etape fragment">
+            <div><b>Lecture par le modèle (Transformer)</b> — chaque morceau est transformé en vecteur en tenant compte
+              de son <b>contexte</b> : « voleur » ne signifie pas la même chose dans « voleur d'idées » et « voleur de
+              voitures ».</div>
+          </div>
+          <div class="etape fragment">
+            <div><b>Moyenne (pooling)</b> — on fait la moyenne de tous ces vecteurs pour obtenir <b>un seul vecteur</b>
+              qui représente tout le résumé.</div>
+          </div>
+          <div class="etape fragment">
+            <div><b>Normalisation</b> — on ramène le vecteur à une longueur de 1, pour ne garder que sa
+              <b>direction</b>. Le résultat : 384 nombres, prêts à être stockés en base.
+            </div>
+          </div>
+        </div>
+        <div class="vecteur fragment" style="margin-top:14px">Inception → [ 0.12, −0.53, 0.08, 0.91, −0.27, 0.44, … ]
+          <span style="color:var(--gris)">(384 nombres, valeurs illustratives)</span>
+        </div>
+        <aside class="notes">
+          [EMILIO · 5:00] Ne pas entrer dans les détails du Transformer, l'idée à retenir : le contexte compte.
+          Modèle de la démo : paraphrase-multilingual-MiniLM-L12-v2 (384 dimensions, multilingue, tourne sur CPU).
+        </aside>
+      </section>
+
+      <section>
+        <span class="orateur b">Emilio</span>
+        <h2>La carte des films</h2>
+        <div class="cols-60" style="grid-template-columns:1.6fr 1fr;align-items:center">
+          <svg id="carte" viewBox="0 0 1000 520" width="100%" style="max-height:520px">
+            <line x1="40" y1="490" x2="970" y2="490" stroke="#3a3229" stroke-width="2" />
+            <line x1="40" y1="490" x2="40" y2="20" stroke="#3a3229" stroke-width="2" />
+            <g id="nuages"></g>
+            <g class="fragment" data-fragment-index="2">
+              <g id="liens"></g>
+              <circle id="q-point" cx="815" cy="182" r="14" fill="#d9433b" />
+              <circle id="q-pulse" cx="815" cy="182" r="26" fill="none" stroke="#d9433b" stroke-width="2" opacity=".6">
+                <animate attributeName="r" values="16;40;16" dur="2s" repeatCount="indefinite" />
+                <animate attributeName="opacity" values=".7;0;.7" dur="2s" repeatCount="indefinite" />
+              </circle>
+              <text id="q-label" x="905" y="228" fill="#f3eadb" font-size="17" font-weight="600" text-anchor="middle">
+                <tspan x="905">« voler des idées</tspan>
+                <tspan x="905" dy="21">dans les rêves »</tspan>
+              </text>
+            </g>
+          </svg>
+          <div>
+            <p class="petit">On ne peut pas dessiner 384 dimensions. On utilise un algorithme (<strong>UMAP</strong>)
+              qui écrase l'espace en 2D en gardant les voisins proches.</p>
+            <p class="petit fragment" data-fragment-index="1">Les genres apparaissent <strong>tout seuls</strong> :
+              personne n'a dit au modèle ce qu'est un film d'horreur.</p>
+            <p class="petit fragment" data-fragment-index="2">Une <strong>requête</strong> devient elle aussi un point.
+              Ses voisins les plus proches sont les <strong>résultats</strong>.</p>
+          </div>
+        </div>
+        <aside class="notes">
+          [EMILIO · 6:00] Les axes de cette carte n'ont pas de sens précis (contrairement à l'exemple « action/humour
+          »).
+          Si presentation/donnees/carte.js existe (écrit par scripts/charger.py), c'est la VRAIE carte de vos films qui
+          s'affiche,
+          avec la vraie position de la requête de la bande-annonce. Sinon, une carte d'illustration.
+        </aside>
+      </section>
+
+      <section>
+        <span class="orateur b">Emilio</span>
+        <div class="kicker">La similarité cosinus</div>
+        <h2>« Proche », mais comment ?</h2>
+        <div class="cols" style="align-items:center">
+          <svg viewBox="0 0 520 390" width="100%">
+            <defs>
+              <marker id="p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                <path d="M0,0L10,5L0,10z" fill="context-stroke" />
+              </marker>
+            </defs>
+            <line x1="40" y1="340" x2="420" y2="340" stroke="#3a3229" stroke-width="2" />
+            <line x1="40" y1="340" x2="40" y2="30" stroke="#3a3229" stroke-width="2" />
+            <line x1="40" y1="340" x2="380" y2="110" stroke="#e8b84a" stroke-width="5" marker-end="url(#p)" />
+            <text x="392" y="118" fill="#e8b84a" font-size="20" font-weight="600">Inception</text>
+            <line x1="40" y1="340" x2="330" y2="60" stroke="#5aa9e6" stroke-width="5" marker-end="url(#p)" />
+            <text x="300" y="48" fill="#5aa9e6" font-size="20" font-weight="600">Paprika</text>
+            <path d="M 150 265 A 130 130 0 0 0 135 248" fill="none" stroke="#f3eadb" stroke-width="3" />
+            <text x="160" y="240" fill="#f3eadb" font-size="20">petit angle</text>
+            <g class="fragment" data-fragment-index="1">
+              <line x1="40" y1="340" x2="400" y2="300" stroke="#d9433b" stroke-width="5" marker-end="url(#p)" />
+              <text x="300" y="285" fill="#d9433b" font-size="20" font-weight="600">Camping 3</text>
+              <text x="250" y="365" fill="#d9433b" font-size="18">grand angle</text>
+            </g>
+          </svg>
+          <div>
+            <p class="petit">Chaque vecteur est une <strong>flèche</strong> partant de l'origine. Deux films proches ont
+              des flèches qui <strong>pointent dans la même direction</strong>.</p>
+            <p class="petit">On mesure ça avec la <strong>similarité cosinus</strong> :</p>
+            <p class="mono" style="font-size:.6em;color:var(--or);text-align:center">cos(θ) = (A · B) / (‖A‖ × ‖B‖)</p>
+            <ul class="petit">
+              <li><span class="mono">A · B</span> : on multiplie les nombres deux à deux et on additionne</li>
+              <li><span class="mono">‖A‖</span> : la longueur de la flèche</li>
+              <li>Résultat proche de <strong>1</strong> → même direction, même sens</li>
+              <li>Proche de <strong>0</strong> → aucun rapport</li>
+            </ul>
+          </div>
+        </div>
+        <aside class="notes">
+          [EMILIO · 6:45] « On ne regarde pas la longueur de la flèche, seulement sa direction. »
+          La distance utilisée en base est souvent la distance cosinus = 1 − similarité (0 = identique).
+        </aside>
+      </section>
+
+      <section>
+        <span class="orateur b">Emilio</span>
+        <h2>Le calcul, avec nos trois films</h2>
+        <div class="cols">
+          <div class="carte or">
+            <h3>Inception · Paprika</h3>
+            <p class="mono">A · B = 0.8×0.6 + 0.1×0.2 + 0.9×0.95 = <b>1.355</b></p>
+            <p class="mono">‖A‖ = √(0.8² + 0.1² + 0.9²) ≈ 1.208</p>
+            <p class="mono">‖B‖ = √(0.6² + 0.2² + 0.95²) ≈ 1.141</p>
+            <p class="mono fragment" style="font-size:.9em;color:var(--vert)">cos ≈ 1.355 / (1.208 × 1.141) ≈ <b
+                style="color:var(--vert)">0.98</b></p>
+          </div>
+          <div class="carte rouge fragment">
+            <h3>Inception · Camping 3</h3>
+            <p class="mono">A · C = 0.8×0.1 + 0.1×0.9 + 0.9×0.0 = <b>0.17</b></p>
+            <p class="mono">‖A‖ ≈ 1.208</p>
+            <p class="mono">‖C‖ = √(0.1² + 0.9² + 0²) ≈ 0.906</p>
+            <p class="mono fragment" style="font-size:.9em;color:var(--rouge)">cos ≈ 0.17 / (1.208 × 0.906) ≈ <b
+                style="color:var(--rouge)">0.16</b></p>
+          </div>
+        </div>
+        <div class="encadre fragment">Avec 384 dimensions, c'est exactement le même calcul… mais avec <b>384
+            multiplications</b> au lieu de 3</b>.</div>
+        <aside class="notes">
+          [EMILIO · 7:30] Faire le calcul à voix haute rapidement, le public voit que ce n'est « que » des
+          multiplications.
+          0.98 : quasiment la même direction. 0.16 : quasiment rien en commun.
+        </aside>
+      </section>
+
+      <section class="center">
+        <span class="orateur b">Emilio</span>
+        <h2>Une base vectorielle, c'est donc…</h2>
+        <div class="cols3" style="margin-top:30px;text-align:left">
+          <div class="carte or fragment">
+            <h3>① Stocker</h3>
+            <p>des vecteurs <strong>à côté</strong> des données habituelles (titre, année, genre…), dans une colonne
+              d'un type spécial.</p>
+          </div>
+          <div class="carte or fragment">
+            <h3>② Indexer</h3>
+            <p>construire une structure qui évite de comparer la requête à <strong>tous</strong> les vecteurs.</p>
+          </div>
+          <div class="carte or fragment">
+            <h3>③ Chercher</h3>
+            <p>renvoyer les <strong>k plus proches voisins</strong> (k-NN) d'un vecteur requête, très vite.</p>
+          </div>
+        </div>
+        <p class="fragment muted" style="font-size:.6em;margin-top:30px">Avant de voir comment chercher vite… vérifions
+          que le modèle marche vraiment.</p>
+        <aside class="notes">
+          [EMILIO · 8:15] Récap (définition Wikipédia reformulée). Transition vers la scène 1.
+        </aside>
+      </section>
+
+      <!-- ============================================================ -->
+      <!-- SCÈNE 1 : LE MODÈLE EN DIRECT                                -->
+      <!-- ============================================================ -->
+      <section class="scene">
+        <span class="orateur b">Emilio</span>
+        <span class="direct">En direct · Scène 1</span>
+        <h2 style="margin-top:.2em">Le modèle d'embedding en action</h2>
+        <p class="bascule">→ terminal : docker compose exec app python scripts/scene1.py</p>
+        <div class="cols-40">
+          <div>
+            <ul class="checklist">
+              <li>Charger le modèle (gratuit, tourne sur le PC)</li>
+              <li>Encoder 3 phrases : chacune devient <strong>384 nombres</strong></li>
+              <li>Similarité : les deux phrases sur les chats sont proches, celle sur le bitcoin est loin</li>
+              <li>La salle propose une phrase : on la compare aux trois autres, et on affiche les 3 films les plus
+                proches</li>
+            </ul>
+            <p class="secours">Si ça plante : le code est à droite, les valeurs sont dans la vidéo de secours.</p>
+          </div>
+          <pre><code class="language-python" data-trim>
+from sentence_transformers import SentenceTransformer, util
+
+m = SentenceTransformer("paraphrase-multilingual-MiniLM-L12-v2")
+
+phrases = ["Un chat dort sur le canapé",
+           "Un félin fait la sieste",
+           "Le cours du bitcoin s'effondre"]
+
+v = m.encode(phrases, normalize_embeddings=True)
+print(v.shape)          # (3, 384)
+print(v[0][:6])         # les 6 premiers nombres
+print(util.cos_sim(v, v))
+</code></pre>
+        </div>
+        <aside class="notes">
+          [EMILIO · 8:30 → 10:30] 2 minutes max. Préparer le terminal à l'avance, police en gros (Ctrl +).
+          Commande : docker compose exec app python scripts/scene1.py (Entrée pour passer d'une étape à l'autre).
+          Le modèle est téléchargé une seule fois par charger.py : pas besoin de réseau le jour J.
+        </aside>
+      </section>
+
+      <!-- ============================================================ -->
+      <!-- ACTE II                                                      -->
+      <!-- ============================================================ -->
+      <section class="acte">
+        <div class="num">Acte II</div>
+        <h1>Chercher vite</h1>
+        <p>ou l'art de trouver une aiguille sans fouiller toute la botte de foin</p>
+        <aside class="notes">[MARCUS · 10:30] 7 minutes pour l'acte II.</aside>
+      </section>
+
+      <section>
+        <span class="orateur">Marcus</span>
+        <h2>Solution naïve : tout comparer</h2>
+        <div class="cols" style="align-items:center">
+          <div>
+            <p class="intro">Pour chaque requête : calculer la distance avec <strong>chaque</strong> film, trier, garder
+              les 10 meilleurs. C'est la recherche <strong>exacte</strong> (ou « force brute »).</p>
+            <div class="carte fragment mono" style="font-size:.85em">
+              <p>1 000 000 films</p>
+              <p>× 384 dimensions</p>
+              <p style="color:var(--rouge);font-size:1.2em">≈ 384 millions de multiplications</p>
+              <p class="muted">… pour une seule requête</p>
+            </div>
+          </div>
+          <div class="fragment">
+            <ul class="petit">
+              <li><strong>Avantage</strong> : on trouve toujours les vrais plus proches voisins</li>
+              <li><strong>Inconvénient</strong> : le temps grandit <strong>proportionnellement</strong> à la taille de
+                la base, noté O(N × d)</li>
+              <li>Deux fois plus de films = deux fois plus lent</li>
+              <li>C'est comme chercher un ami dans un stade en regardant <strong>chaque siège</strong></li>
+            </ul>
+            <div class="encadre bleu">Pour quelques milliers de films, c'est instantané. Le problème arrive avec des
+              <b>millions</b>
+              de vecteurs et des <b>centaines de requêtes par seconde</b>.
+            </div>
+          </div>
+        </div>
+        <aside class="notes">
+          [MARCUS · 10:45] Le chiffre de 384 millions marque les esprits. Les CPU modernes calculent très vite, mais à
+          grande échelle ça ne suffit plus.
+        </aside>
+      </section>
+
+      <section>
+        <span class="orateur">Marcus</span>
+        <h2>Pourquoi pas un index classique ?</h2>
+        <div class="cols-60">
+          <div>
+            <p class="intro">En 2D, on sait découper l'espace en cases (comme une carte routière) et ne chercher que
+              dans les cases voisines.</p>
+            <ul class="petit">
+              <li class="fragment">En <strong>haute dimension</strong>, ce découpage ne marche plus : il faudrait
+                regarder presque toutes les cases.</li>
+              <li class="fragment">Pire : en 384 dimensions, les points sont tous à peu près <strong>à la même
+                  distance</strong> les uns des autres. « Proche » et « loin » deviennent difficiles à distinguer.</li>
+              <li class="fragment">C'est ce qu'on appelle la <strong>malédiction de la dimension</strong>.</li>
+            </ul>
+          </div>
+          <div class="carte rouge fragment">
+            <h3>Conséquence</h3>
+            <p>Il n'existe pas de méthode à la fois <strong>exacte</strong> et <strong>rapide</strong> en grande
+              dimension.</p>
+            <p style="margin-top:.6em">On change donc de question :</p>
+            <p style="margin-top:.4em;font-size:.8em;color:var(--or)"><em>« Trouve-moi des voisins <strong>très
+                  probablement</strong> parmi les plus proches, mais vite. »</em></p>
+          </div>
+        </div>
+        <aside class="notes">
+          [MARCUS · 11:45] Les arbres type k-d tree, efficaces en 2 ou 3 dimensions, se dégradent quand la dimension
+          augmente.
+          Message : on accepte un peu d'erreur → recherche approximative.
+        </aside>
+      </section>
+
+      <section>
+        <span class="orateur">Marcus</span>
+        <h2>Accepter d'être <em>presque</em> exact : l'ANN</h2>
+        <p class="intro"><strong>ANN</strong> (Approximate Nearest Neighbor) : on accepte de rater de temps en temps un
+          bon voisin, en échange d'une recherche <strong>beaucoup</strong> plus rapide. Trois grandes familles :</p>
+        <div class="cols3">
+          <div class="carte fragment">
+            <h3>Graphes · HNSW</h3>
+            <p>Chaque vecteur est relié à ses voisins. On <strong>se promène</strong> de voisin en voisin vers la cible.
+            </p>
+            <p class="muted">pgvector ✓ · ClickHouse ✓</p>
+          </div>
+          <div class="carte fragment">
+            <h3>Partitions · IVF</h3>
+            <p>On range les vecteurs en <strong>groupes</strong> et on ne fouille que les groupes les plus proches de la
+              requête.</p>
+            <p class="muted">pgvector ✓ (IVFFlat)</p>
+          </div>
+          <div class="carte fragment">
+            <h3>Compression</h3>
+            <p>On stocke les nombres <strong>en moins de bits</strong> (quantification) : moins de mémoire, calculs plus
+              rapides, un peu moins précis.</p>
+            <p class="muted">combinable avec les deux autres</p>
+          </div>
+        </div>
+        <aside class="notes">
+          [MARCUS · 12:30] On détaille IVF rapidement (une diapo), puis HNSW qui est utilisé par nos deux bases.
+        </aside>
+      </section>
+
+      <section>
+        <span class="orateur">Marcus</span>
+        <h2>IVF : les rayons de la vidéothèque</h2>
+        <div class="cols" style="align-items:center">
+          <svg viewBox="0 0 480 400" width="100%">
+            <rect x="1" y="1" width="478" height="398" rx="16" fill="#151210" stroke="#2c261f" />
+            <g opacity=".9">
+              <circle cx="120" cy="110" r="80" fill="#5aa9e6" fill-opacity=".12" stroke="#5aa9e6" />
+              <circle cx="350" cy="120" r="80" fill="#d9433b" fill-opacity=".12" stroke="#d9433b" />
+              <circle cx="130" cy="300" r="80" fill="#5fbf7f" fill-opacity=".12" stroke="#5fbf7f" />
+              <circle cx="360" cy="300" r="80" fill="#e27aa8" fill-opacity=".12" stroke="#e27aa8" />
+            </g>
+            <g fill="#f3eadb">
+              <circle cx="120" cy="110" r="7" />
+              <circle cx="350" cy="120" r="7" />
+              <circle cx="130" cy="300" r="7" />
+              <circle cx="360" cy="300" r="7" />
+            </g>
+            <g fill="#9c9284">
+              <circle cx="90" cy="90" r="4" />
+              <circle cx="150" cy="80" r="4" />
+              <circle cx="100" cy="140" r="4" />
+              <circle cx="160" cy="130" r="4" />
+              <circle cx="320" cy="90" r="4" />
+              <circle cx="380" cy="100" r="4" />
+              <circle cx="330" cy="150" r="4" />
+              <circle cx="100" cy="280" r="4" />
+              <circle cx="160" cy="320" r="4" />
+              <circle cx="120" cy="340" r="4" />
+              <circle cx="330" cy="280" r="4" />
+              <circle cx="390" cy="320" r="4" />
+              <circle cx="370" cy="270" r="4" />
+            </g>
+            <text x="120" y="45" fill="#5aa9e6" font-size="16" text-anchor="middle" font-weight="600">rayon SF</text>
+            <text x="350" y="55" fill="#d9433b" font-size="16" text-anchor="middle" font-weight="600">rayon
+              horreur</text>
+            <text x="130" y="395" fill="#5fbf7f" font-size="16" text-anchor="middle" font-weight="600">rayon
+              animation</text>
+            <text x="360" y="395" fill="#e27aa8" font-size="16" text-anchor="middle" font-weight="600">rayon
+              romance</text>
+            <g class="fragment" data-fragment-index="2">
+              <circle cx="175" cy="170" r="11" fill="#e8b84a" /><text x="220" y="200" fill="#e8b84a" font-size="15"
+                font-weight="600">requête</text>
+              <circle cx="120" cy="110" r="88" fill="none" stroke="#e8b84a" stroke-width="4" />
+            </g>
+          </svg>
+          <div class="etapes">
+            <div class="etape fragment" data-fragment-index="1">
+              <div><b>Construction</b> : on regroupe les films en <b>k groupes</b> (algorithme k-means). Chaque groupe a
+                un « centre ».</div>
+            </div>
+            <div class="etape fragment" data-fragment-index="2">
+              <div><b>Recherche</b> : on compare la requête aux centres seulement, puis on fouille le ou les
+                <b>rayons</b> les plus proches.
+              </div>
+            </div>
+            <div class="etape fragment" data-fragment-index="3">
+              <div><b>Le piège</b> : si le bon film est juste à la frontière d'un autre rayon, on peut le rater. On
+                règle combien de rayons fouiller (<span class="mono">ivfflat.probes</span>).</div>
+            </div>
+          </div>
+        </div>
+        <aside class="notes">
+          [MARCUS · 13:15] Comme dans un vidéoclub : on ne parcourt pas toutes les étagères, on va au bon rayon.
+          pgvector : CREATE INDEX … USING ivfflat … WITH (lists = 100); SET ivfflat.probes = 10;
+        </aside>
+      </section>
+
+      <section>
+        <span class="orateur">Marcus</span>
+        <h2>HNSW, étape 1 : six degrés de Emilio Dicaprio</h2>
+        <div class="cols-60">
+          <div>
+            <p class="intro">Le jeu : relier n'importe quel acteur à Emilio Dicaprio en passant par des films en commun.
+              On
+              y arrive presque toujours en <strong>moins de 6 étapes</strong>.</p>
+            <p class="petit fragment">C'est un <strong>« petit monde »</strong> (small world) : chacun est relié à ses
+              proches, et quelques <strong>liens longs</strong> raccourcissent tous les chemins.</p>
+            <div class="encadre fragment">HNSW applique cette idée aux vecteurs : chaque film est relié à ses voisins
+              les plus proches. Pour chercher, on part d'un film au hasard et on saute <b>toujours vers le voisin le
+                plus proche de la cible</b>, jusqu'à ne plus pouvoir progresser.</div>
+          </div>
+          <svg viewBox="0 0 420 380" width="100%">
+            <rect x="1" y="1" width="418" height="378" rx="16" fill="#151210" stroke="#2c261f" />
+            <g stroke="#3a3229" stroke-width="2">
+              <line x1="60" y1="300" x2="120" y2="250" />
+              <line x1="120" y1="250" x2="170" y2="300" />
+              <line x1="120" y1="250" x2="190" y2="200" />
+              <line x1="190" y1="200" x2="250" y2="230" />
+              <line x1="250" y1="230" x2="300" y2="180" />
+              <line x1="300" y1="180" x2="350" y2="110" />
+              <line x1="190" y1="200" x2="200" y2="120" />
+              <line x1="200" y1="120" x2="270" y2="80" />
+              <line x1="270" y1="80" x2="350" y2="110" />
+              <line x1="170" y1="300" x2="250" y2="320" />
+              <line x1="250" y1="320" x2="330" y2="280" />
+              <line x1="330" y1="280" x2="300" y2="180" />
+              <line x1="60" y1="300" x2="270" y2="80" stroke="#e8b84a" stroke-dasharray="6 6" />
+            </g>
+            <g fill="#9c9284">
+              <circle cx="120" cy="250" r="9" />
+              <circle cx="170" cy="300" r="9" />
+              <circle cx="190" cy="200" r="9" />
+              <circle cx="250" cy="230" r="9" />
+              <circle cx="300" cy="180" r="9" />
+              <circle cx="200" cy="120" r="9" />
+              <circle cx="270" cy="80" r="9" />
+              <circle cx="250" cy="320" r="9" />
+              <circle cx="330" cy="280" r="9" />
+            </g>
+            <circle cx="60" cy="300" r="12" fill="#5aa9e6" /><text x="60" y="335" fill="#5aa9e6" font-size="15"
+              text-anchor="middle" font-weight="600">départ</text>
+            <circle cx="350" cy="110" r="12" fill="#f3eadb" stroke="#d9433b" stroke-width="4" /><text x="350" y="80"
+              fill="#f3eadb" font-size="15" text-anchor="middle" font-weight="600">cible</text>
+            <text x="130" y="150" fill="#e8b84a" font-size="14" transform="rotate(-45 130 150)">lien long</text>
+            <g class="fragment">
+              <path d="M60,300 L270,80 L350,110" fill="none" stroke="#d9433b" stroke-width="5" />
+              <text x="210" y="365" fill="#d9433b" font-size="15" text-anchor="middle" font-weight="600">2 sauts au lieu
+                de 6</text>
+            </g>
+          </svg>
+        </div>
+        <aside class="notes">
+          [MARCUS · 14:00] Lien avec le thème ciné ! Le jeu existe vraiment (« Six Degrees of Emilio Dicaprio »).
+          Algorithme « glouton » : on va toujours vers le voisin le plus proche de la cible.
+        </aside>
+      </section>
+
+      <section>
+        <span class="orateur">Marcus</span>
+        <h2>HNSW, étape 2 : le réseau routier à étages</h2>
+        <svg viewBox="0 0 1000 500" width="100%" style="max-height:470px">
+          <defs>
+            <marker id="pr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M0,0L10,5L0,10z" fill="#d9433b" />
+            </marker>
+          </defs>
+          <g>
+            <polygon points="150,30 950,30 850,140 50,140" fill="#1d1915" stroke="#3a3229" />
+            <text x="60" y="60" fill="#e8b84a" font-size="20" font-weight="600">Niveau 2 · autoroutes</text>
+            <text x="60" y="84" fill="#9c9284" font-size="14">très peu de films, liens longs</text>
+            <line x1="300" y1="90" x2="720" y2="80" stroke="#e8b84a" stroke-width="3" />
+            <circle cx="300" cy="90" r="10" fill="#e8b84a" />
+            <circle cx="720" cy="80" r="10" fill="#e8b84a" />
+          </g>
+          <g>
+            <polygon points="150,190 950,190 850,300 50,300" fill="#1d1915" stroke="#3a3229" />
+            <text x="60" y="220" fill="#5aa9e6" font-size="20" font-weight="600">Niveau 1 · nationales</text>
+            <text x="60" y="244" fill="#9c9284" font-size="14">plus de films</text>
+            <polyline points="300,250 470,235 600,260 720,240 800,262" fill="none" stroke="#5aa9e6"
+              stroke-width="2.5" />
+            <g fill="#5aa9e6">
+              <circle cx="300" cy="250" r="8" />
+              <circle cx="470" cy="235" r="8" />
+              <circle cx="600" cy="260" r="8" />
+              <circle cx="720" cy="240" r="8" />
+              <circle cx="800" cy="262" r="8" />
+            </g>
+          </g>
+          <g>
+            <polygon points="150,350 950,350 850,470 50,470" fill="#1d1915" stroke="#3a3229" />
+            <text x="60" y="380" fill="#5fbf7f" font-size="20" font-weight="600">Niveau 0 · rues</text>
+            <text x="60" y="404" fill="#9c9284" font-size="14">tous les films</text>
+            <g stroke="#5fbf7f" stroke-width="1.5" opacity=".7">
+              <line x1="300" y1="410" x2="380" y2="430" />
+              <line x1="380" y1="430" x2="470" y2="395" />
+              <line x1="470" y1="395" x2="540" y2="440" />
+              <line x1="540" y1="440" x2="600" y2="420" />
+              <line x1="600" y1="420" x2="660" y2="445" />
+              <line x1="660" y1="445" x2="700" y2="410" />
+              <line x1="700" y1="410" x2="720" y2="430" />
+              <line x1="720" y1="430" x2="760" y2="405" />
+              <line x1="760" y1="405" x2="800" y2="440" />
+              <line x1="380" y1="430" x2="540" y2="440" />
+              <line x1="600" y1="420" x2="700" y2="410" />
+            </g>
+            <g fill="#5fbf7f">
+              <circle cx="300" cy="410" r="6" />
+              <circle cx="380" cy="430" r="6" />
+              <circle cx="470" cy="395" r="6" />
+              <circle cx="540" cy="440" r="6" />
+              <circle cx="600" cy="420" r="6" />
+              <circle cx="660" cy="445" r="6" />
+              <circle cx="700" cy="410" r="6" />
+              <circle cx="760" cy="405" r="6" />
+              <circle cx="800" cy="440" r="6" />
+            </g>
+            <circle cx="720" cy="430" r="11" fill="#f3eadb" stroke="#d9433b" stroke-width="4" />
+            <text x="740" y="465" fill="#f3eadb" font-size="16" font-weight="600">Inception ✓</text>
+          </g>
+          <g class="fragment" data-fragment-index="1">
+            <path d="M300,90 L720,80" stroke="#d9433b" stroke-width="6" fill="none" marker-end="url(#pr)" />
+            <text x="510" y="70" fill="#d9433b" font-size="16" text-anchor="middle">1. grand saut dans la bonne
+              région</text>
+          </g>
+          <g class="fragment" data-fragment-index="2">
+            <path d="M720,80 L720,232" stroke="#d9433b" stroke-width="4" stroke-dasharray="8 6" fill="none"
+              marker-end="url(#pr)" />
+            <text x="735" y="165" fill="#d9433b" font-size="16">2. on descend d'un étage, on affine</text>
+          </g>
+          <g class="fragment" data-fragment-index="3">
+            <path d="M720,240 L720,418" stroke="#d9433b" stroke-width="4" stroke-dasharray="8 6" fill="none"
+              marker-end="url(#pr)" />
+            <text x="735" y="330" fill="#d9433b" font-size="16">3. dernier étage : les vrais voisins</text>
+          </g>
+        </svg>
+        <p class="petit fragment" data-fragment-index="4"><strong>HNSW</strong> = Hierarchical Navigable Small World :
+          <em>plusieurs</em> petits mondes empilés. En haut, peu de films pour aller vite loin ; en bas, tous les films
+          pour être précis.
+        </p>
+        <aside class="notes">
+          [MARCUS · 15:00] Pour aller de Grenoble à une rue de Lyon : autoroute, puis nationale, puis rues.
+          Chaque film tiré au sort a une petite chance d'apparaître aussi aux étages supérieurs → il y a naturellement
+          peu de films en haut.
+          On ne regarde qu'une petite fraction des films → très rapide.
+        </aside>
+      </section>
+
+      <section>
+        <span class="orateur">Marcus</span>
+        <h2>Les réglages de HNSW</h2>
+        <table style="font-size:.56em">
+          <thead>
+            <tr>
+              <th style="width:17%">Paramètre</th>
+              <th style="width:38%">Rôle</th>
+              <th style="width:20%">pgvector</th>
+              <th>ClickHouse</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>M</strong></td>
+              <td>nombre de voisins par film dans le graphe.<br><span class="muted">Plus grand : meilleur recall, plus
+                  de mémoire.</span></td>
+              <td class="mono">m<br><span class="muted">défaut 16</span></td>
+              <td class="mono" style="font-size:.85em">hnsw_max_connections_per_layer<br><span class="muted">défaut
+                  32</span></td>
+            </tr>
+            <tr class="fragment">
+              <td><strong>ef_construction</strong></td>
+              <td>soin apporté à la construction du graphe.<br><span class="muted">Plus grand : meilleur graphe,
+                  construction plus lente.</span></td>
+              <td class="mono">ef_construction<br><span class="muted">défaut 64</span></td>
+              <td class="mono" style="font-size:.85em">hnsw_candidate_list_size_for_construction<br><span
+                  class="muted">défaut 128</span></td>
+            </tr>
+            <tr class="fragment">
+              <td><strong>ef_search</strong></td>
+              <td>nombre de candidats gardés pendant la recherche.<br><span class="muted">Plus grand : meilleur recall,
+                  requête plus lente.</span></td>
+              <td class="mono">hnsw.ef_search<br><span class="muted">défaut 40</span></td>
+              <td class="mono" style="font-size:.85em">hnsw_candidate_list_size_for_search</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="encadre fragment">Les deux premiers se fixent <b>une fois</b>, à la création de l'index. Le
+          troisième se règle <b>à chaque requête</b> : c'est le curseur vitesse ↔ précision qu'on va tourner en direct
+          dans la scène 2.</div>
+        <aside class="notes">
+          [MARCUS · 16:00] Ne pas lire tout le tableau : insister sur ef_search.
+          ⚠ Vérifier les valeurs par défaut et le nom exact du réglage de recherche ClickHouse dans la version
+          installée.
+        </aside>
+      </section>
+
+      <section>
+        <span class="orateur">Marcus</span>
+        <div class="kicker">Le recall</div>
+        <h2>Comment mesurer le « presque » ?</h2>
+        <div class="cols" style="align-items:center">
+          <div>
+            <p class="intro"><strong>Recall@10</strong> : on lance la recherche exacte, qui donne les 10 <em>vrais</em>
+              plus proches voisins. On regarde combien l'index en a retrouvé.</p>
+            <div style="display:flex;gap:8px;margin-top:20px" class="fragment">
+              <span style="font-size:1.05em;white-space:nowrap">🎬🎬🎬🎬🎬🎬🎬🎬🎬<span
+                  style="opacity:.25">🎬</span></span>
+            </div>
+            <p class="fragment mono" style="font-size:.9em;color:var(--or)">9 trouvés sur 10 → recall = 0,9</p>
+            <p class="fragment petit">Un recall de 0,9 ne veut pas dire « mauvais résultat » : le 10<sup>e</sup> film
+              est souvent remplacé par un voisin presque aussi proche.</p>
+          </div>
+          <div class="carte or fragment">
+            <h3>Le compromis</h3>
+            <ul>
+              <li>Chercher plus large → recall ↑, vitesse ↓</li>
+              <li>Chercher plus étroit → recall ↓, vitesse ↑</li>
+              <li>Recherche exacte → recall = 1, mais lente à grande échelle</li>
+            </ul>
+          </div>
+        </div>
+        <aside class="notes">
+          [MARCUS · 16:45] C'est cette mesure qu'on utilise dans le match ClickHouse vs pgvector.
+        </aside>
+      </section>
+
+
+      <!-- ============================================================ -->
+      <!-- SCÈNE 3 : DÉMO LIVE AVEC LE PUBLIC                           -->
+      <!-- ============================================================ -->
+      <section class="acte" data-background-color="#1a0d0b">
+        <div class="num">Scène 3 · Entracte interactif</div>
+        <h1>À vous de jouer</h1>
+        <p>proposez vos idées à voix haute 🎤</p>
+        <aside class="notes">[MARCUS + EMILIO · 21:00] 5 minutes. Marcus anime la salle et répète les propositions,
+          Emilio les tape.</aside>
+      </section>
+
+      <section>
+        <span class="orateur ab">Marcus + Emilio</span>
+        <h2>Ce qui va tourner devant vous</h2>
+        <svg viewBox="0 0 1000 330" width="100%" style="max-height:330px">
+          <defs>
+            <marker id="pa" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0L10,5L0,10z" fill="#9c9284" />
+            </marker>
+          </defs>
+          <rect x="20" y="120" width="170" height="90" rx="14" fill="#1d1915" stroke="#e8b84a" stroke-width="2" />
+          <text x="105" y="158" fill="#f3eadb" font-size="20" font-weight="600" text-anchor="middle">🎤 Votre
+            idée</text>
+          <text x="105" y="184" fill="#f3eadb" font-size="17" text-anchor="middle">tapée en direct</text>
+          <line x1="195" y1="165" x2="285" y2="165" stroke="#9c9284" stroke-width="3" marker-end="url(#pa)" />
+          <rect x="290" y="80" width="230" height="170" rx="14" fill="#1d1915" stroke="#5aa9e6" stroke-width="2" />
+          <text x="405" y="120" fill="#5aa9e6" font-size="20" font-weight="600" text-anchor="middle">API Python</text>
+          <text x="405" y="154" fill="#f3eadb" font-size="16" text-anchor="middle">texte → modèle</text>
+          <text x="405" y="178" fill="#f3eadb" font-size="16" text-anchor="middle">d'embedding</text>
+          <text x="405" y="212" fill="#9c9284" font-size="15" text-anchor="middle">→ vecteur de 384</text>
+          <line x1="525" y1="140" x2="640" y2="70" stroke="#9c9284" stroke-width="3" marker-end="url(#pa)" />
+          <line x1="525" y1="190" x2="640" y2="260" stroke="#9c9284" stroke-width="3" marker-end="url(#pa)" />
+          <rect x="645" y="10" width="330" height="110" rx="14" fill="#1d1915" stroke="#5fbf7f" stroke-width="2" />
+          <text x="810" y="55" fill="#5fbf7f" font-size="22" font-weight="600" text-anchor="middle">PostgreSQL +
+            pgvector</text>
+          <text x="810" y="88" fill="#9c9284" font-size="15" text-anchor="middle">
+            <tspan class="nb-films-txt">~4 800 films</tspan> · index HNSW
+          </text>
+          <rect x="645" y="210" width="330" height="110" rx="14" fill="#1d1915" stroke="#e27aa8" stroke-width="2" />
+          <text x="810" y="255" fill="#e27aa8" font-size="22" font-weight="600" text-anchor="middle">ClickHouse</text>
+          <text x="810" y="288" fill="#9c9284" font-size="15" text-anchor="middle">les mêmes films · index HNSW</text>
+        </svg>
+        <div class="cols3" style="margin-top:10px">
+          <div class="encadre"><b>Données</b> : <span class="nb-films-txt">~4 800 films</span> du jeu « TMDB 5000 »
+            (Kaggle) : résumé en anglais, réalisateur, acteurs, mots-clés. Vous écrirez en français : le modèle est
+            <b>multilingue</b>.
+          </div>
+          <div class="encadre"><b>Préparation</b> : tous les embeddings sont calculés à l'avance, une seule fois.</div>
+          <div class="encadre"><b>En direct</b> : seule votre phrase est encodée. Les deux bases répondent, côte à côte,
+            avec leur temps.</div>
+        </div>
+        <aside class="notes">
+          [EMILIO · 21:15] 40 secondes max sur ce schéma. Tout tourne dans Docker, sur un PC de 16 Go, gratuitement.
+        </aside>
+      </section>
+
+      <section class="scene center">
+        <span class="orateur ab">Marcus + Emilio</span>
+        <span class="direct">En direct · Scène 3</span>
+        <h2 style="margin-top:.2em">Décrivez un film… mal.</h2>
+        <div class="cols" style="align-items:center;text-align:left;margin-top:10px">
+          <div style="text-align:center">
+            <a class="lien-demo" href="http://localhost:8000/ecran" target="_blank" rel="noopener">▶ Ouvrir la démo</a>
+            <p style="font:400 .5em 'JetBrains Mono',monospace;color:var(--gris);margin-top:14px">localhost:8000/ecran
+            </p>
+          </div>
+          <div>
+            <p class="petit">Lancez une description <strong>à voix haute</strong> : on la tape en direct et vous la
+              voyez
+              <strong>atterrir sur la carte</strong>. Exemples :
+            </p>
+            <ul class="petit">
+              <li>« un mec seul sur Mars qui fait pousser des patates »</li>
+              <li>« des jouets qui ont peur d'être abandonnés »</li>
+              <li>« un requin, une plage, l'été, la panique »</li>
+            </ul>
+            <p class="fragment" style="font-size:.7em;margin-top:20px">🎯 <strong>Défi</strong> : essayez de
+              <strong>piéger</strong> la base ! (ironie, négation, film qui n'existe pas…)
+            </p>
+            <p class="secours">Si la démo ne répond pas : vidéo de secours (dossier secours/).</p>
+          </div>
+        </div>
+        <aside class="notes">
+          [MARCUS + EMILIO · 21:45 → 26:00] Cliquer sur « Ouvrir la démo » (ou onglet déjà ouvert sur
+          http://localhost:8000/ecran). Sur l'écran : F = plein écran, / = aller dans le champ de saisie,
+          Échap = quitter le champ, H = masquer les textes, C = effacer la carte.
+          Marcus récupère les idées de la salle et les répète à voix haute, Emilio les tape dans le champ en bas
+          de l'écran (Entrée) et commente la carte et les deux colonnes de résultats.
+          Prévoir 2 ou 3 descriptions de secours si la salle est timide.
+          Noter 1 ou 2 pièges réussis par le public : on les réutilise dans « Le revers de l'écran ».
+          Les négations (« un film SANS robot ») piègent souvent les embeddings : bon exemple de limite.
+        </aside>
+      </section>
+
+      <section>
+        <span class="orateur ab">Marcus + Emilio</span>
+        <h2>Ce que vous venez d'utiliser, en SQL</h2>
+        <div class="cols">
+          <div>
+            <h3 style="color:var(--vert)">PostgreSQL + pgvector</h3>
+            <pre><code class="language-sql" data-trim data-line-numbers="1|2-3|5-7|9-11">
+CREATE EXTENSION vector;
+CREATE TABLE films (id int, titre text,
+  embedding vector(384));
+
+CREATE INDEX ON films
+  USING hnsw (embedding vector_cosine_ops)
+  WITH (m = 16, ef_construction = 64);
+
+SELECT titre FROM films
+ORDER BY embedding <=> $1   -- distance cosinus
+LIMIT 10;
+</code></pre>
+            <p class="tres-petit muted">Opérateurs : <span class="mono">&lt;-&gt;</span> L2 · <span
+                class="mono">&lt;=&gt;</span> cosinus · <span class="mono">&lt;#&gt;</span> produit scalaire (négatif)
+            </p>
+          </div>
+          <div>
+            <h3 style="color:var(--rose)">ClickHouse</h3>
+            <pre><code class="language-sql" data-trim data-line-numbers="1-2|3-5|3-5|8-10">
+CREATE TABLE films (id UInt32, titre String,
+  embedding Array(Float32),
+  INDEX idx embedding
+    TYPE vector_similarity('hnsw', 'cosineDistance',
+                           384, 'f32', 16, 64)
+) ENGINE = MergeTree ORDER BY id;
+
+SELECT titre FROM films
+ORDER BY cosineDistance(embedding, {q:Array(Float32)})
+LIMIT 10;
+</code></pre>
+            <p class="tres-petit muted">Index de similarité vectorielle disponible à partir de ClickHouse 25.8 ·
+              fonctions <span class="mono">L2Distance</span>, <span class="mono">cosineDistance</span></p>
+          </div>
+        </div>
+        <div class="encadre">Dans les deux cas : <b>du SQL</b>, une colonne de plus et un index de plus. Pas de nouvelle
+          base ni de nouveau langage à apprendre.</div>
+        <aside class="notes">
+          [MARCUS · 26:00] 45 secondes. Montrer que c'est presque le même code. C'est un argument stratégique pour
+          l'Acte III.
+        </aside>
+      </section>
+
+      <section>
+        <span class="orateur b">Emilio</span>
+        <h2>Le match en chiffres</h2>
+        <table id="match">
+          <thead>
+            <tr>
+              <th></th>
+              <th>pgvector</th>
+              <th>ClickHouse</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Recherche exacte · <span class="n-films">10 k films</span></td>
+              <td class="aremplir" data-v="films.pg.exact_ms" data-u="ms">— ms</td>
+              <td class="aremplir" data-v="films.ch.exact_ms" data-u="ms">— ms</td>
+            </tr>
+            <tr>
+              <td>Index HNSW · <span class="n-films">10 k films</span></td>
+              <td class="aremplir" data-v="films.pg.index_ms" data-u="ms">— ms</td>
+              <td class="aremplir" data-v="films.ch.index_ms" data-u="ms">— ms</td>
+            </tr>
+            <tr class="fragment">
+              <td>Recherche exacte · <span class="n-synth">1 M vecteurs</span></td>
+              <td class="aremplir" data-v="synthetique.pg.exact_ms" data-u="ms">— ms</td>
+              <td class="aremplir" data-v="synthetique.ch.exact_ms" data-u="ms">— ms</td>
+            </tr>
+            <tr class="fragment">
+              <td>Index HNSW · <span class="n-synth">1 M vecteurs</span></td>
+              <td class="aremplir" data-v="synthetique.pg.index_ms" data-u="ms">— ms</td>
+              <td class="aremplir" data-v="synthetique.ch.index_ms" data-u="ms">— ms</td>
+            </tr>
+            <tr class="fragment">
+              <td>Recall@10 de l'index · <span class="n-synth">1 M vecteurs</span></td>
+              <td class="aremplir" data-v="synthetique.pg.recall">—</td>
+              <td class="aremplir" data-v="synthetique.ch.recall">—</td>
+            </tr>
+            <tr class="fragment">
+              <td>Construction de l'index · <span class="n-synth">1 M vecteurs</span></td>
+              <td class="aremplir" data-v="synthetique.pg.index_s" data-u="s">— s</td>
+              <td class="aremplir" data-v="synthetique.ch.index_s" data-u="s">— s</td>
+            </tr>
+            <tr class="fragment">
+              <td>Taille de l'index sur disque · <span class="n-synth">1 M vecteurs</span></td>
+              <td class="aremplir" data-v="synthetique.pg.index_mo" data-u="Mo">— Mo</td>
+              <td class="aremplir" data-v="synthetique.ch.index_mo" data-u="Mo">— Mo</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="encadre" id="protocole"><b>Protocole</b> : même PC, mêmes vecteurs, même modèle, même index HNSW (M
+          = 16, ef_construction = 64, float32), 100 requêtes, temps médian côté client. Le jeu « 1 M » est synthétique :
+          on n'a pas un million de films. <span style="color:var(--rouge)">Lancez scripts/benchmark.py pour remplir ce
+            tableau.</span></div>
+        <aside class="notes">
+          [EMILIO · 26:45] 1 min. Le tableau se remplit tout seul avec presentation/donnees/resultats.js (écrit par
+          scripts/benchmark.py).
+          Messages : 1) sur 10 k films, tout est instantané ; 2) sur 1 M, la recherche exacte devient lente et l'index
+          fait gagner un facteur 10 à 100 ;
+          3) ClickHouse passe par HTTP : son temps inclut quelques ms de transport (le temps serveur seul est dans
+          data/resultats_benchmark.json) ;
+          4) les deux bases n'ont pas le même réglage de recherche par défaut (pgvector ef_search = 40, ClickHouse 256)
+          : c'est ce que montre le graphique suivant.
+        </aside>
+      </section>
+
+      <section>
+        <span class="orateur b">Emilio</span>
+        <h2>Le compromis, mesuré</h2>
+        <p class="intro" id="graphe-intro">Chaque point : une taille de liste de candidats (<span
+            class="mono">ef_search</span> = 10, 20, 40… 320). Plus à droite = plus lent, plus haut = plus juste.</p>
+        <svg id="graphe" viewBox="0 0 1000 440" width="100%" style="max-height:450px" role="img"
+          aria-label="Recall@10 en fonction du temps de requête pour pgvector et ClickHouse"></svg>
+        <aside class="notes">
+          [EMILIO · 27:45] 45 s. Montrer la forme en « coude » : au début, un peu plus de temps fait gagner beaucoup de
+          précision ;
+          ensuite, on paie du temps pour presque rien. C'est le réglage ef_search qu'on a tourné en direct dans la scène
+          2.
+          Graphique dessiné à partir de presentation/donnees/resultats.js. Passer la souris sur un point affiche ses
+          valeurs.
+        </aside>
+      </section>
+
+      <!-- ============================================================ -->
+      <!-- ACTE III                                                     -->
+      <!-- ============================================================ -->
+      <section class="acte">
+        <div class="num">Acte III</div>
+        <h1>Veille &amp; stratégie</h1>
+        <p>qui joue dans ce film, et faut-il y croire ?</p>
+        <aside class="notes">[MARCUS · 28:00] 5 minutes pour l'acte III. Si on est en retard, couper « Deux profils » et
+          « Le comparatif ».</aside>
+      </section>
+
+      <section>
+        <span class="orateur">Marcus</span>
+        <h2>Pourquoi tout le monde en parle : le RAG</h2>
+        <p class="intro">Un chatbot (LLM) ne connaît pas <em>vos</em> documents. Le <strong>RAG</strong>
+          (Retrieval-Augmented Generation) lui donne les bons passages <strong>avant</strong> qu'il réponde.</p>
+        <svg viewBox="0 0 1000 220" width="100%" style="max-height:230px">
+          <defs>
+            <marker id="pg" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0L10,5L0,10z" fill="#9c9284" />
+            </marker>
+          </defs>
+          <g font-size="16" text-anchor="middle">
+            <rect x="10" y="60" width="170" height="90" rx="12" fill="#1d1915" stroke="#e8b84a" stroke-width="2" /><text
+              x="95" y="100" fill="#f3eadb" font-weight="600">Question</text><text x="95" y="124" fill="#9c9284"
+              font-size="13">« congés pour mariage ? »</text>
+            <line x1="185" y1="105" x2="240" y2="105" stroke="#9c9284" stroke-width="3" marker-end="url(#pg)" />
+            <rect x="245" y="60" width="170" height="90" rx="12" fill="#1d1915" stroke="#5aa9e6" stroke-width="2" />
+            <text x="330" y="100" fill="#f3eadb" font-weight="600">Embedding</text><text x="330" y="124" fill="#9c9284"
+              font-size="13">→ vecteur</text>
+            <line x1="420" y1="105" x2="475" y2="105" stroke="#9c9284" stroke-width="3" marker-end="url(#pg)" />
+            <rect x="480" y="40" width="210" height="130" rx="12" fill="#22110f" stroke="#d9433b" stroke-width="3" />
+            <text x="585" y="85" fill="#d9433b" font-weight="600" font-size="18">Base vectorielle</text><text x="585"
+              y="112" fill="#f3eadb" font-size="13">les 5 passages les plus proches</text><text x="585" y="134"
+              fill="#9c9284" font-size="13">du règlement intérieur</text>
+            <line x1="695" y1="105" x2="750" y2="105" stroke="#9c9284" stroke-width="3" marker-end="url(#pg)" />
+            <rect x="755" y="60" width="230" height="90" rx="12" fill="#1d1915" stroke="#5fbf7f" stroke-width="2" />
+            <text x="870" y="100" fill="#f3eadb" font-weight="600">LLM</text><text x="870" y="124" fill="#9c9284"
+              font-size="13">répond en s'appuyant dessus</text>
+          </g>
+        </svg>
+        <div class="cols">
+          <div class="encadre fragment">Depuis l'arrivée des chatbots grand public, le RAG est devenu <b>la</b> raison
+            n°1 d'installer une base vectorielle en entreprise.</div>
+          <div class="encadre bleu fragment">Autres usages : <b>recommandation</b> (notre démo), <b>recherche
+              sémantique</b> (support client, documentation), <b>détection de doublons</b> ou d'<b>anomalies</b>.</div>
+        </div>
+        <aside class="notes">
+          [MARCUS · 28:15] Exemple concret : un assistant RH qui répond à partir du règlement intérieur.
+          Le chatbot ne « sait » rien : c'est la base vectorielle qui lui apporte le bon contexte.
+        </aside>
+      </section>
+
+      <section>
+        <span class="orateur">Marcus</span>
+        <h2>Le casting du marché</h2>
+        <div class="cols">
+          <div class="carte rouge">
+            <h3>Les bases dédiées</h3>
+            <p class="muted">conçues uniquement pour les vecteurs</p>
+            <ul>
+              <li><strong>Pinecone</strong> — service cloud géré, propriétaire</li>
+              <li><strong>Qdrant</strong> — open source</li>
+              <li><strong>Milvus</strong> — open source, très grande échelle</li>
+              <li><strong>Weaviate</strong> — open source</li>
+              <li><strong>Chroma</strong> — open source, simple, prototypes</li>
+            </ul>
+          </div>
+          <div class="carte bleu fragment">
+            <h3>Les bases existantes qui s'y mettent</h3>
+            <p class="muted">une fonction « vecteur » ajoutée à une base connue</p>
+            <ul>
+              <li>PostgreSQL + <strong>pgvector</strong> — extension open source</li>
+              <li><strong>ClickHouse</strong> — index intégré</li>
+              <li><strong>Elasticsearch / OpenSearch</strong> — moteurs de recherche</li>
+              <li><strong>MongoDB, Redis</strong>…</li>
+            </ul>
+          </div>
+        </div>
+        <div class="encadre fragment">Tendance : les fonctionnalités vectorielles deviennent une <b>fonction
+            standard</b> des bases de données, plus seulement un produit à part.</div>
+        <aside class="notes">
+          [MARCUS · 29:00] ⚠ Avant de présenter : vérifier l'actualité (levées de fonds, rachats, nouvelles versions).
+          C'est le cœur de la « veille ».
+        </aside>
+      </section>
+
+      <section>
+        <span class="orateur">Marcus</span>
+        <h2>Nos deux acteurs, deux profils</h2>
+        <div class="cols">
+          <div class="carte" style="border-color:var(--vert)">
+            <h3 style="color:var(--vert)">PostgreSQL + pgvector</h3>
+            <ul>
+              <li>Base <strong>transactionnelle</strong> (OLTP) : beaucoup de petites lectures/écritures</li>
+              <li>Stockage <strong>par lignes</strong></li>
+              <li>Index HNSW <strong>et</strong> IVFFlat</li>
+              <li>Idéal quand l'application est <strong>déjà sur Postgres</strong> : un site, un back-office, une API
+              </li>
+            </ul>
+          </div>
+          <div class="carte" style="border-color:var(--rose)">
+            <h3 style="color:var(--rose)">ClickHouse</h3>
+            <ul>
+              <li>Base <strong>analytique</strong> (OLAP) : grosses requêtes sur des milliards de lignes</li>
+              <li>Stockage <strong>par colonnes</strong>, très compressé</li>
+              <li>Recherche exacte très rapide (parallélisée), index HNSW depuis la 25.8</li>
+              <li>Idéal pour <strong>analyser</strong> : logs, événements, et maintenant leurs embeddings</li>
+            </ul>
+          </div>
+        </div>
+        <div class="encadre fragment">Ils ne visent pas le même usage : la question n'est pas « lequel est le meilleur ?
+          » mais <b>« lequel est déjà dans mon système ? »</b></div>
+        <aside class="notes">[MARCUS · 29:45] Relier aux chiffres mesurés dans « Le match ».</aside>
+      </section>
+
+
+
+      <section>
+        <span class="orateur">Marcus</span>
+        <h2>Le revers de l'écran</h2>
+        <div class="grille4">
+          <div class="carte fragment">
+            <h3>La base ne comprend rien</h3>
+            <p>C'est le <strong>modèle d'embedding</strong> qui fait tout. Mauvais modèle = mauvais résultats, quelle
+              que soit la base.</p>
+          </div>
+          <div class="carte fragment">
+            <h3>« Proche » ≠ « pertinent »</h3>
+            <p><em>Titanic</em> et un documentaire sur les icebergs peuvent être voisins. Les <strong>négations</strong>
+              (« un film sans robot ») piègent souvent les modèles.</p>
+          </div>
+          <div class="carte fragment">
+            <h3>Approximatif et gourmand</h3>
+            <p>L'index peut rater le meilleur résultat. Un index HNSW se construit et se charge <strong>en mémoire
+                vive</strong>.</p>
+          </div>
+          <div class="carte fragment">
+            <h3>Changer de modèle = tout recalculer</h3>
+            <p>Les vecteurs de deux modèles ne sont <strong>pas compatibles</strong>. Et il est difficile d'expliquer
+              <em>pourquoi</em> un résultat sort.
+            </p>
+          </div>
+        </div>
+        <aside class="notes">
+          [MARCUS · 30:45] Partie « être critique » de la consigne. Renvoyer aux pièges trouvés par le public pendant la
+          scène 3.
+        </aside>
+      </section>
+
+      <section class="center">
+        <span class="orateur b">Emilio</span>
+        <div class="kicker">Le verdict</div>
+        <h2 style="font-size:2.4em">Faut-il une base vectorielle <em>dédiée</em> ?</h2>
+        <div class="cols" style="text-align:left;margin-top:26px">
+          <div class="carte or fragment">
+            <h3>Le plus souvent, non</h3>
+            <p>Une extension dans la base que vous avez déjà (Postgres, ClickHouse…) : SQL, jointures, sauvegardes et
+              équipe existantes.</p>
+          </div>
+          <div class="carte rouge fragment">
+            <h3>Parfois, oui</h3>
+            <p>Très grande échelle, beaucoup de requêtes par seconde, ou besoin de fonctions avancées clé en main.</p>
+          </div>
+        </div>
+        <p class="fragment" style="font-size:.75em;margin-top:26px">Et dans tous les cas : <strong>choisissez d'abord
+            votre modèle d'embedding.</strong></p>
+        <div class="encadre fragment" style="text-align:left">Réponse à la question du début : <b>Inception</b> et
+          <b>Paprika</b> sont proches parce qu'un modèle a placé leurs résumés <b>au même endroit</b> de la carte, et
+          qu'une base vectorielle sait retrouver ce voisinage <b>sans tout parcourir</b>.
+        </div>
+        <aside class="notes">
+          [EMILIO · 31:30] Conclusion. Lire lentement la dernière phrase : elle répond au fil rouge.
+        </aside>
+      </section>
+
+      <!-- ============================================================ -->
+      <!-- GÉNÉRIQUE                                                    -->
+      <!-- ============================================================ -->
+      <section class="center" data-background-color="#000">
+        <div class="generique">
+          <div class="rouleau">
+            <div class="nom" style="font-size:2.4em;color:var(--or)">CinéVecteur</div>
+            <div class="role">Réalisation &amp; scénario</div>
+            <div class="nom">Marcus Sabon · Emilio Stien</div>
+            <div class="role">Encadrement</div>
+            <div class="nom">Didier Donsez</div>
+            <div class="role">Dans les rôles principaux</div>
+            <div class="nom">PostgreSQL + pgvector</div>
+            <div class="nom">ClickHouse</div>
+            <div class="role">Avec la participation de</div>
+            <div class="nom">HNSW · IVF · la similarité cosinus · un modèle d'embedding multilingue</div>
+            <div class="role">Apparition spéciale</div>
+            <div class="nom">Emilio Dicaprio</div>
+            <div class="role">Données de films</div>
+            <div class="nom">TMDB 5000 Movie Dataset (Kaggle) · The Movie Database (TMDB)</div>
+            <div class="src">Ce produit utilise l'API TMDB mais n'est ni approuvé ni certifié par TMDB.</div>
+            <div class="role">Figurants</div>
+            <div class="nom">Toute la promo INFO5 et leurs téléphones</div>
+            <div class="role">Sources</div>
+            <div class="src">
+              Wikipédia — Vector database<br>
+              github.com/pgvector/pgvector<br>
+              clickhouse.com/docs — Exact and Approximate Vector Search<br>
+              Malkov &amp; Yashunin — HNSW, arXiv:1603.09320<br>
+              sbert.net — Sentence Transformers
+            </div>
+            <div class="role">Aucun film n'a été maltraité pendant ce tournage</div>
+            <div class="nom" style="font-size:2em;margin-top:1.2em">Des questions ?</div>
+          </div>
+        </div>
+        <aside class="notes">[EMILIO · 32:00] Lancer le générique et passer aux questions pendant qu'il défile.</aside>
+      </section>
+
+    </div>
+  </div>
+
+  <script src="lib/reveal-dist/reveal.js"></script>
+  <script src="lib/plugin/notes/notes.js"></script>
+  <script src="lib/plugin/highlight/highlight.js"></script>
+  <!-- Données écrites par la démo (scripts/charger.py et scripts/benchmark.py). Absentes = valeurs d'illustration. -->
+  <script src="donnees/bande_annonce.js"></script>
+  <script src="donnees/carte.js"></script>
+  <script src="donnees/resultats.js"></script>
+  <script>
+    const NS = 'http://www.w3.org/2000/svg';
+    function el(nom, attrs, parent, texte) {
+      const e = document.createElementNS(NS, nom);
+      for (const k in attrs) e.setAttribute(k, attrs[k]);
+      if (texte != null) e.textContent = texte;
+      if (parent) parent.appendChild(e);
+      return e;
+    }
+    const fmt = (v, u) => v == null ? '—' : (u === 'ms' ? (v < 10 ? v.toFixed(2) : v < 100 ? v.toFixed(1) : Math.round(v).toLocaleString('fr-FR')) + ' ms'
+      : u === 's' ? (v < 10 ? v.toFixed(1) : Math.round(v)) + ' s' : u === 'Mo' ? Math.round(v).toLocaleString('fr-FR') + ' Mo' : v.toFixed(3));
+    const nbFr = n => (n >= 1e6 ? (n / 1e6).toLocaleString('fr-FR') + ' M' : n.toLocaleString('fr-FR')) + ' vecteurs';
+
+    /* ---------- Bande-annonce : vrais résultats ---------- */
+    (function () {
+      const B = window.CINE_BANDE_ANNONCE; if (!B) return;
+      document.getElementById('ba-like').textContent = `${B.like_lignes} ligne${B.like_lignes > 1 ? 's' : ''} sur ${B.nb_films.toLocaleString('fr-FR')} films. Le bon film n'utilise pas nos mots-clés…`;
+      // la requête par mots-clés est écrite dans la langue des résumés (anglais pour TMDB 5000)
+      if (B.like_sql) document.getElementById('ba-sql').textContent = B.like_sql.replace(' WHERE ', '\nWHERE ') + ';';
+      document.querySelectorAll('.nb-films-txt').forEach(e => e.textContent = '~' + B.nb_films.toLocaleString('fr-FR') + ' films');
+      const box = document.getElementById('ba-res'); box.innerHTML = '';
+      B.resultats.slice(0, 3).forEach(r => {
+        const d = document.createElement('div'); d.className = 'res fragment';
+        const a = document.createElement('span'); a.textContent = '🎬 ' + r.titre + ' ';
+        const sm = document.createElement('small'); sm.textContent = r.annee ? `(${r.annee})` : ''; a.appendChild(sm);
+        const b = document.createElement('span'); b.className = 'score'; b.textContent = 'similarité ' + r.similarite.toFixed(2);
+        d.append(a, b); box.appendChild(d);
+      });
+    })();
+
+    /* ---------- Le match : tableau rempli par le benchmark ---------- */
+    (function () {
+      const R = window.CINE_RESULTATS; if (!R) return;
+      const get = chemin => chemin.split('.').reduce((o, k) => o == null ? null : o[k], R);
+      document.querySelectorAll('#match td[data-v]').forEach(td => {
+        const v = get(td.dataset.v); if (v == null) return;
+        td.textContent = fmt(v, td.dataset.u); td.classList.remove('aremplir'); td.classList.add('mono');
+      });
+      if (R.films) document.querySelectorAll('.n-films').forEach(e => e.textContent = R.films.n.toLocaleString('fr-FR') + ' films');
+      if (R.synthetique) document.querySelectorAll('.n-synth').forEach(e => e.textContent = nbFr(R.synthetique.n));
+      const g = R.reglages, m = R.machine;
+      document.getElementById('protocole').innerHTML =
+        `<b>Protocole</b> : ${m.processeurs} cœurs · ${Math.round(m.ram_go)} Go de RAM · ${R.versions.pg} · ${R.versions.ch}. ` +
+        `Mêmes vecteurs, même index HNSW (M = ${g.m}, ef_construction = ${g.ef_construction}, float32), recherche par défaut ` +
+        `(ef_search ${g.ef_search_pg} / ${g.ef_search_ch}), ${R.films ? R.films.requetes : 100} requêtes, temps médian mesuré côté client. ` +
+        `Le jeu de ${R.synthetique ? nbFr(R.synthetique.n) : '1 M vecteurs'} est synthétique (1 000 groupes). Mesuré le ${R.date}.`;
+    })();
+
+    /* ---------- Le compromis : recall en fonction du temps ---------- */
+    (function () {
+      const svg = document.getElementById('graphe'), R = window.CINE_RESULTATS;
+      if (!R || !R.balayage) {
+        el('text', { x: 500, y: 210, fill: '#9c9284', 'font-size': 24, 'text-anchor': 'middle' }, svg, 'Lancez scripts/benchmark.py : le graphique se dessinera ici.');
+        return;
+      }
+      const B = R.balayage, series = [
+        { cle: 'pg', nom: 'pgvector', couleur: '#5fbf7f', tiret: '', forme: 'rond' },
+        { cle: 'ch', nom: 'ClickHouse', couleur: '#e27aa8', tiret: '8 6', forme: 'carre' },
+      ];
+      document.getElementById('graphe-intro').innerHTML += ` <span class="muted">(${B.jeu === 'synthetique' ? nbFr(B.n) + ' synthétiques' : B.n.toLocaleString('fr-FR') + ' films'})</span>`;
+      const tous = [...B.pg, ...B.ch];
+      const L = 90, Rr = 870, T = 20, Bo = 380;
+      const xmin = Math.log10(Math.min(...tous.map(p => p.ms)) * 0.8), xmax = Math.log10(Math.max(...tous.map(p => p.ms)) * 1.25);
+      const ymin = Math.max(0, Math.floor(Math.min(...tous.map(p => p.recall)) * 20) / 20 - 0.05), ymax = 1.0;
+      const X = v => L + (Math.log10(v) - xmin) / (xmax - xmin) * (Rr - L), Y = v => Bo - (v - ymin) / (ymax - ymin) * (Bo - T);
+      // grille et axes (discrets)
+      for (let r = ymin; r <= 1.0001; r += 0.05) {
+        el('line', { x1: L, x2: Rr, y1: Y(r), y2: Y(r), stroke: '#2c261f', 'stroke-width': 1 }, svg);
+        el('text', { x: L - 12, y: Y(r) + 5, fill: '#9c9284', 'font-size': 15, 'text-anchor': 'end' }, svg, r.toFixed(2).replace('.', ','));
+      }
+      [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].filter(v => Math.log10(v) >= xmin && Math.log10(v) <= xmax).forEach(v => {
+        el('line', { x1: X(v), x2: X(v), y1: T, y2: Bo, stroke: '#2c261f', 'stroke-width': 1 }, svg);
+        el('text', { x: X(v), y: Bo + 24, fill: '#9c9284', 'font-size': 15, 'text-anchor': 'middle' }, svg, String(v).replace('.', ','));
+      });
+      el('text', { x: (L + Rr) / 2, y: Bo + 52, fill: '#9c9284', 'font-size': 16, 'text-anchor': 'middle' }, svg, 'temps médian par requête (ms, échelle logarithmique) →');
+      el('text', { x: 24, y: (T + Bo) / 2, fill: '#9c9284', 'font-size': 16, 'text-anchor': 'middle', transform: `rotate(-90 24 ${(T + Bo) / 2})` }, svg, 'recall@10 →');
+      series.forEach(s => {
+        const pts = B[s.cle];
+        el('polyline', { points: pts.map(p => `${X(p.ms)},${Y(p.recall)}`).join(' '), fill: 'none', stroke: s.couleur, 'stroke-width': 2.5, 'stroke-dasharray': s.tiret }, svg);
+        pts.forEach(p => {
+          const g = el('g', {}, svg), cx = X(p.ms), cy = Y(p.recall);
+          if (s.forme === 'rond') el('circle', { cx, cy, r: 7, fill: s.couleur, stroke: '#0b0a09', 'stroke-width': 2 }, g);
+          else el('rect', { x: cx - 6.5, y: cy - 6.5, width: 13, height: 13, rx: 2, fill: s.couleur, stroke: '#0b0a09', 'stroke-width': 2 }, g);
+          el('circle', { cx, cy, r: 16, fill: 'transparent' }, g);   // zone de survol plus large
+          el('title', {}, g, `${s.nom} · ef_search = ${p.ef} · ${fmt(p.ms, 'ms')} · recall@10 = ${p.recall.toFixed(3)}`);
+        });
+        // étiquette directe près du premier point (ef le plus petit), là où les deux courbes sont séparées
+        const p0 = pts[0], bas = Y(p0.recall) > (T + Bo) / 2;
+        el('text', { x: X(p0.ms) + 14, y: Y(p0.recall) + (bas ? 5 : 24), fill: '#f3eadb', 'font-size': 16, 'font-weight': 600 }, svg, s.nom);
+        el('text', { x: X(p0.ms) + 14, y: Y(p0.recall) + (bas ? 24 : 43), fill: '#9c9284', 'font-size': 13 }, svg, 'ef_search = ' + p0.ef);
+      });
+      // légende (identité jamais portée par la seule couleur)
+      series.forEach((s, i) => {
+        const lx = L + 10 + i * 190, ly = Bo - 18;
+        el('line', { x1: lx, x2: lx + 34, y1: ly, y2: ly, stroke: s.couleur, 'stroke-width': 2.5, 'stroke-dasharray': s.tiret }, svg);
+        if (s.forme === 'rond') el('circle', { cx: lx + 17, cy: ly, r: 6, fill: s.couleur }, svg);
+        else el('rect', { x: lx + 11, y: ly - 6, width: 12, height: 12, rx: 2, fill: s.couleur }, svg);
+        el('text', { x: lx + 44, y: ly + 5, fill: '#f3eadb', 'font-size': 15 }, svg, s.nom);
+      });
+    })();
+
+    /* ---------- Carte des films : vraie carte si carte.js existe ---------- */
+    (function () {
+      const C = window.CINE_CARTE; if (!C) return;
+      const g = document.getElementById('nuages'); g.innerHTML = '';
+      const X = x => 50 + x * 910, Y = y => 480 - y * 450;
+      // Les milliers de points sont dessinés dans une image (un SVG de 4 000 cercles alourdit énormément le PDF)
+      const k = 2, cv = document.createElement('canvas'); cv.width = 1000 * k; cv.height = 520 * k;
+      const cx = cv.getContext('2d'), r = (C.points.length > 2000 ? 2.4 : 4) * k;
+      cx.globalAlpha = C.points.length > 2000 ? .6 : .85;
+      C.points.forEach(p => { cx.fillStyle = C.familles[p[2]].couleur; cx.beginPath(); cx.arc(X(p[0]) * k, Y(p[1]) * k, r, 0, Math.PI * 2); cx.fill(); });
+      el('image', { href: cv.toDataURL('image/png'), x: 0, y: 0, width: 1000, height: 520 }, g);
+      C.points.filter(p => p[3]).forEach(p => {
+        el('circle', { cx: X(p[0]), cy: Y(p[1]), r: 5.5, fill: C.familles[p[2]].couleur, stroke: '#0b0a09', 'stroke-width': 1.5 }, g);
+        el('text', { x: X(p[0]), y: Y(p[1]) + 19, fill: '#f3eadb', 'font-size': 13, 'text-anchor': 'middle', 'paint-order': 'stroke', stroke: '#0b0a09', 'stroke-width': 4 }, g, p[3]);
+      });
+      C.familles.slice(0, -1).forEach((f, i) => {
+        el('circle', { cx: 60 + (i % 4) * 150, cy: 22 + Math.floor(i / 4) * 22, r: 6, fill: f.couleur }, g);
+        el('text', { x: 72 + (i % 4) * 150, y: 27 + Math.floor(i / 4) * 22, fill: '#9c9284', 'font-size': 14 }, g, f.nom);
+      });
+      const q = C.requete, qx = X(q.x), qy = Y(q.y);
+      ['q-point', 'q-pulse'].forEach(id => { const c = document.getElementById(id); c.setAttribute('cx', qx); c.setAttribute('cy', qy); });
+      const lab = document.getElementById('q-label'); lab.setAttribute('x', qx); lab.setAttribute('y', qy - 48);
+      lab.setAttribute('paint-order', 'stroke'); lab.setAttribute('stroke', '#0b0a09'); lab.setAttribute('stroke-width', '5');
+      lab.querySelectorAll('tspan').forEach(t => t.setAttribute('x', qx));
+      const liens = document.getElementById('liens');
+      q.voisins.forEach(v => el('line', { x1: qx, y1: qy, x2: X(v[0]), y2: Y(v[1]), stroke: '#d9433b', 'stroke-width': 3, 'stroke-dasharray': '6 5' }, liens));
+    })();
+
+    /* Carte d'illustration (utilisée seulement si donnees/carte.js n'existe pas) */
+    if (!window.CINE_CARTE) (function () {
+      const familles = [
+        { nom: 'Science-fiction', c: '#5aa9e6', cx: 700, cy: 150, films: ['Inception', 'Paprika', 'Matrix', 'Interstellar', 'Seul sur Mars', 'Blade Runner'] },
+        { nom: 'Horreur', c: '#d9433b', cx: 220, cy: 150, films: ['Shining', 'Get Out', 'Alien', 'Les Dents de la mer', 'Scream'] },
+        { nom: 'Comédie romantique', c: '#e27aa8', cx: 780, cy: 390, films: ['Amélie Poulain', 'Coup de foudre à Notting Hill', 'La La Land', 'Love Actually'] },
+        { nom: 'Animation', c: '#5fbf7f', cx: 470, cy: 300, films: ['Toy Story', 'Le Voyage de Chihiro', 'Ratatouille', 'Coco', 'Là-haut'] },
+        { nom: 'Comédie française', c: '#b07fe0', cx: 250, cy: 400, films: ['Camping 3', 'Les Visiteurs', 'Le Dîner de cons', 'Intouchables'] },
+      ];
+      const ns = 'http://www.w3.org/2000/svg', g = document.getElementById('nuages');
+      let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      const pos = {};
+      familles.forEach(f => {
+        const lab = document.createElementNS(ns, 'text');
+        lab.setAttribute('x', f.cx); lab.setAttribute('y', f.cy - 78); lab.setAttribute('fill', f.c);
+        lab.setAttribute('font-size', '19'); lab.setAttribute('font-weight', '600'); lab.setAttribute('text-anchor', 'middle');
+        lab.textContent = f.nom; g.appendChild(lab);
+        for (let i = 0; i < 14; i++) { // poussière de films anonymes
+          const d = document.createElementNS(ns, 'circle');
+          d.setAttribute('cx', f.cx + (rnd() - .5) * 190); d.setAttribute('cy', f.cy + (rnd() - .5) * 120);
+          d.setAttribute('r', 3.5); d.setAttribute('fill', f.c); d.setAttribute('opacity', .35); g.appendChild(d);
+        }
+        f.films.forEach((t, i) => {
+          const a = i / f.films.length * Math.PI * 2, x = f.cx + Math.cos(a) * 68, y = f.cy + Math.sin(a) * 40;
+          pos[t] = [x, y];
+          const d = document.createElementNS(ns, 'circle');
+          d.setAttribute('cx', x); d.setAttribute('cy', y); d.setAttribute('r', 7); d.setAttribute('fill', f.c); g.appendChild(d);
+          const l = document.createElementNS(ns, 'text');
+          l.setAttribute('x', x); l.setAttribute('y', y + 22); l.setAttribute('fill', '#f3eadb'); l.setAttribute('font-size', '13');
+          l.setAttribute('text-anchor', 'middle'); l.textContent = t; g.appendChild(l);
+        });
+      });
+      const liens = document.getElementById('liens');
+      ['Inception', 'Paprika', 'Matrix'].forEach(t => {
+        const [x, y] = pos[t], l = document.createElementNS(ns, 'line');
+        l.setAttribute('x1', 815); l.setAttribute('y1', 182); l.setAttribute('x2', x); l.setAttribute('y2', y);
+        l.setAttribute('stroke', '#d9433b'); l.setAttribute('stroke-width', '3'); l.setAttribute('stroke-dasharray', '6 5');
+        liens.appendChild(l);
+      });
+    })();
+
+    Reveal.initialize({
+      hash: true, slideNumber: 'c/t', progress: true, center: true,
+      width: 1280, height: 720, margin: .06,
+      transition: 'fade', backgroundTransition: 'fade',
+      pdfSeparateFragments: false,
+      plugins: [RevealNotes, RevealHighlight]
+    });
+  </script>
+</body>
+
+</html>

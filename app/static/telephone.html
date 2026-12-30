@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0a09">
+<title>CinéVecteur</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/commun.css">
+<style>
+body{min-height:100dvh;padding:20px 16px 32px}
+main{max-width:520px;margin:0 auto}
+.entete{text-align:center;margin:8px 0 18px}
+.entete .studio{font:600 11px 'Inter';letter-spacing:.3em;text-transform:uppercase;color:var(--gris)}
+.entete h1{font-size:56px;margin-top:4px}
+.entete p{margin:6px 0 0;font-size:15px}
+form{display:grid;gap:12px}
+textarea{width:100%;min-height:96px;resize:vertical;background:#221d18;color:var(--creme);border:2px solid var(--bord2);
+  border-radius:16px;padding:14px 16px;font:400 17px/1.4 'Inter';outline:none}
+textarea:focus{border-color:var(--or)}
+.compteur{text-align:right;font-size:12px;margin-top:-6px}
+button{appearance:none;border:0;border-radius:999px;padding:16px;font:800 18px 'Inter';letter-spacing:.02em;
+  background:var(--or);color:var(--noir);cursor:pointer}
+button:disabled{opacity:.5}
+.exemples{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.exemples button{background:var(--carte);color:var(--creme);border:1px solid var(--bord2);font:400 13px 'Inter';padding:8px 12px}
+.msg{margin-top:16px;padding:12px 14px;border-radius:12px;font-size:15px;display:none}
+.msg.erreur{display:block;background:#2a1311;border:1px solid var(--rouge);color:#ffd6d2}
+.msg.ok{display:block;background:#1a2016;border:1px solid var(--vert)}
+.resultats{margin-top:14px;display:grid;gap:8px}
+.res{background:var(--carte);border:1px solid var(--bord);border-left:4px solid var(--or);border-radius:10px;padding:10px 14px}
+.res .l1{display:flex;justify-content:space-between;gap:10px;font-weight:600}
+.res .l1 span:last-child{font-family:'JetBrains Mono',monospace;color:var(--or);font-weight:400}
+.res .barre{margin-top:8px}
+.temps{display:flex;justify-content:space-between;gap:8px;font-size:12px;margin-top:10px}
+footer{margin-top:28px;font-size:11px;text-align:center;line-height:1.5}
+</style>
+</head>
+<body>
+<main>
+  <div class="entete">
+    <div class="studio">Polytech Grenoble · INFO5</div>
+    <h1 class="titre-cine">CinéVecteur</h1>
+    <p>Décrivez un film… <strong style="color:var(--or)">mal</strong>. La base va le reconnaître.</p>
+  </div>
+
+  <form id="f">
+    <textarea id="t" maxlength="200" placeholder="ex. : un mec seul sur Mars qui fait pousser des patates" required></textarea>
+    <div class="compteur muted"><span id="n">0</span>/200</div>
+    <button id="b" type="submit">Envoyer à l'écran 🎬</button>
+  </form>
+  <div class="exemples" id="ex"></div>
+
+  <div id="msg" class="msg"></div>
+  <div id="res" class="resultats"></div>
+  <div id="temps" class="temps muted"></div>
+
+  <footer class="muted">Votre description s'affiche sur l'écran de la salle.<br>
+  Données de films : TMDB. Ce produit utilise l'API TMDB mais n'est ni approuvé ni certifié par TMDB.</footer>
+</main>
+<script>
+const EXEMPLES = ["des jouets qui ont peur d'être abandonnés","un requin, une plage, l'été, la panique",
+  "un robot tout seul qui ramasse des déchets","un film SANS robot","un hôtel vide en hiver et un père qui devient fou"];
+const t = document.getElementById('t'), b = document.getElementById('b'), msg = document.getElementById('msg'),
+      res = document.getElementById('res'), temps = document.getElementById('temps'), n = document.getElementById('n');
+const ex = document.getElementById('ex');
+EXEMPLES.forEach(e => { const x = document.createElement('button'); x.type = 'button'; x.textContent = e;
+  x.onclick = () => { t.value = e; n.textContent = e.length; t.focus(); }; ex.appendChild(x); });
+t.addEventListener('input', () => n.textContent = t.value.length);
+
+function afficher(type, texte){ msg.className = 'msg ' + type; msg.textContent = texte; }
+
+document.getElementById('f').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const texte = t.value.trim();
+  if (texte.length < 3) return afficher('erreur', 'Décrivez un film en quelques mots.');
+  b.disabled = true; b.textContent = 'Recherche…'; res.innerHTML = ''; temps.textContent = '';
+  try {
+    const r = await fetch('/api/recherche', {method:'POST', headers:{'Content-Type':'application/json'},
+                                            body: JSON.stringify({texte, source:'telephone'})});
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || 'Erreur');
+    afficher('ok', '✅ Votre recherche est à l\'écran ! Voici ce que pgvector a trouvé :');
+    d.pg.resultats.slice(0, 5).forEach(f => {
+      const div = document.createElement('div'); div.className = 'res';
+      const l1 = document.createElement('div'); l1.className = 'l1';
+      const s1 = document.createElement('span'); s1.textContent = `${f.titre}${f.annee ? ' (' + f.annee + ')' : ''}`;
+      const s2 = document.createElement('span'); s2.textContent = Math.round(f.similarite * 100) + ' %';
+      l1.append(s1, s2);
+      const bar = document.createElement('div'); bar.className = 'barre';
+      const i = document.createElement('i'); i.style.width = Math.max(4, f.similarite * 100) + '%'; bar.appendChild(i);
+      div.append(l1, bar); res.appendChild(div);
+    });
+    temps.textContent = `modèle ${d.ms_modele} ms · pgvector ${d.pg.ms} ms · ClickHouse ${d.ch.ms} ms`;
+    t.value = ''; n.textContent = 0;
+  } catch (err) {
+    afficher('erreur', err.message);
+  } finally {
+    setTimeout(() => { b.disabled = false; b.textContent = 'Envoyer à l\'écran 🎬'; }, 1500);
+  }
+});
+</script>
+</body>
+</html>

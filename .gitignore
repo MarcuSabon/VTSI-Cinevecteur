@@ -1,0 +1,6 @@
+.env
+data/films.jsonl
+data/*.json
+__pycache__/
+data/*.csv
+.Rhistory
